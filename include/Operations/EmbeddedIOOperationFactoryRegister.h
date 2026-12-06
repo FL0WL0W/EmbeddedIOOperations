@@ -7,7 +7,14 @@
 #include "Operations/Operation_FrequencyPinRead.h"
 #include "Operations/Operation_PulseWidthPinRead.h"
 #include "Operations/Operation_DigitalPinWrite.h"
-#include "Operations/Operation_PwmPinWrite.h"
+#include "Operations/Operation_PwmPinWritePeriodAndPulseWidth.h"
+#include "Operations/Operation_PwmPinWriteFrequency.h"
+#include "Operations/Operation_PwmPinWritePulseWidth.h"
+#include "Operations/Operation_PwmPinWriteDutyCycle.h"
+#include "Operations/Operation_PwmPinWriteFrequencyAndPulseWidth.h"
+#include "Operations/Operation_PwmPinWriteFrequencyAndDutyCycle.h"
+#include "Operations/Operation_PwmPinReadFrequencyAndPulseWidth.h"
+#include "Operations/Operation_PwmPinReadFrequencyAndDutyCycle.h"
 #include "Operations/Operation_GetTick.h"
 #include "Operations/Operation_SecondsToTicks.h"
 #include "Operations/Operation_TicksToSeconds.h"
@@ -25,7 +32,7 @@
 namespace EmbeddedIOOperations
 {
 	template<uint32_t idOffset, OperationArchitecture::OperationFactory *factory, ServiceRegistry *serviceRegistry>
-	constexpr std::array<OperationArchitecture::OperationFactoryEntry, 19> EmbeddedIOOperationFactoryEntries ={{
+	constexpr std::array<OperationArchitecture::OperationFactoryEntry, 26> EmbeddedIOOperationFactoryEntries ={{
 		{ idOffset + 1, [](const void *config, size_t &sizeOut) { return Operation_AnalogPinRead::Create(config, sizeOut, serviceRegistry); } },
 		{ idOffset + 2, [](const void *config, size_t &sizeOut) { return Operation_DigitalPinRead::Create(config, sizeOut, serviceRegistry); } },
 		{ idOffset + 3, [](const void *config, size_t &sizeOut) { return Operation_DigitalPinInterruptRecord::Create(config, sizeOut, serviceRegistry); } },
@@ -33,7 +40,7 @@ namespace EmbeddedIOOperations
 		{ idOffset + 5, [](const void *config, size_t &sizeOut) { return Operation_FrequencyPinRead::Create(config, sizeOut, serviceRegistry); } },
 		{ idOffset + 6, [](const void *config, size_t &sizeOut) { return Operation_PulseWidthPinRead::Create(config, sizeOut, serviceRegistry); } },
 		{ idOffset + 7, [](const void *config, size_t &sizeOut) { return Operation_DigitalPinWrite::Create(config, sizeOut, serviceRegistry); } },
-		{ idOffset + 8, [](const void *config, size_t &sizeOut) { return Operation_PwmPinWrite::Create(config, sizeOut, serviceRegistry); } },
+		{ idOffset + 8, [](const void *config, size_t &sizeOut) { return Operation_PwmPinWritePeriodAndPulseWidth::Create(config, sizeOut, serviceRegistry); } },
 		{ idOffset + 9, [](const void *config, size_t &sizeOut) { return Operation_GetTick::Create(serviceRegistry); } },
 		{ idOffset + 10, [](const void *config, size_t &sizeOut) { return Operation_SecondsToTicks::Create(serviceRegistry); } },
 		{ idOffset + 11, [](const void *config, size_t &sizeOut) { return Operation_TicksToSeconds::Create(serviceRegistry); } },
@@ -44,7 +51,14 @@ namespace EmbeddedIOOperations
 		{ idOffset + 16, [](const void *config, size_t &sizeOut) { return Operation_CANWriteData::Create(config, sizeOut, serviceRegistry); } },
 		{ idOffset + 17, Operation_CANParseData::Create },
 		{ idOffset + 18, Operation_CANPackData::Create },
-		{ idOffset + 19, Operation_CANCRCJ1850::Create }
+		{ idOffset + 19, Operation_CANCRCJ1850::Create },
+        { idOffset + 20, [](const void *config, size_t &sizeOut) { return Operation_PwmPinWriteFrequency::Create(config, sizeOut, serviceRegistry); } },
+        { idOffset + 21, [](const void *config, size_t &sizeOut) { return Operation_PwmPinWritePulseWidth::Create(config, sizeOut, serviceRegistry); } },
+        { idOffset + 22, [](const void *config, size_t &sizeOut) { return Operation_PwmPinWriteDutyCycle::Create(config, sizeOut, serviceRegistry); } },
+        { idOffset + 23, [](const void *config, size_t &sizeOut) { return Operation_PwmPinWriteFrequencyAndPulseWidth::Create(config, sizeOut, serviceRegistry); } },
+        { idOffset + 24, [](const void *config, size_t &sizeOut) { return Operation_PwmPinWriteFrequencyAndDutyCycle::Create(config, sizeOut, serviceRegistry); } },
+        { idOffset + 25, [](const void *config, size_t &sizeOut) { return Operation_PwmPinReadFrequencyAndPulseWidth::Create(config, sizeOut, serviceRegistry); } },
+        { idOffset + 26, [](const void *config, size_t &sizeOut) { return Operation_PwmPinReadFrequencyAndDutyCycle::Create(config, sizeOut, serviceRegistry); } }
 	}};
 }
 #endif

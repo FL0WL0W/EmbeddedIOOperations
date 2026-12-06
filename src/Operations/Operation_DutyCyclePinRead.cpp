@@ -11,13 +11,12 @@ namespace EmbeddedIOOperations
 		_pwmService(pwmService),
 		_pin(pin)
 	{
-		_pwmService->InitPin(_pin, In, minFrequency);
+		_pwmService->InitInput(_pin, minFrequency);
 	}
 
 	float Operation_DutyCyclePinRead::Execute()
 	{
-		const PwmValue value = _pwmService->ReadPin(_pin);
-		return value.PulseWidth / value.Period;
+		return _pwmService->ReadDuty(_pin);
 	}
 
 	AbstractOperation *Operation_DutyCyclePinRead::Create(const void *config, size_t  &sizeOut, const ServiceRegistry *serviceRegistry)

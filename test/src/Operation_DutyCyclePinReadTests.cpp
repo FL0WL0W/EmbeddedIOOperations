@@ -34,7 +34,7 @@ namespace UnitTests
 			//minFrequency 2
 			Config::AssignAndOffset<uint16_t>(buildConfig, _buildSize, 2);
 
-			EXPECT_CALL(_pwmService, InitPin(1, In, 2)).Times(1);
+			EXPECT_CALL(_pwmService, InitInput(1, 2)).Times(1);
 			_operation = Operation_DutyCyclePinRead::Create(config, _size, &_serviceRegistry);
 		}
 	};
@@ -47,20 +47,20 @@ namespace UnitTests
 
 	TEST_F(Operation_DutyCyclePinReadTests, WhenGettingValue_ThenCorrectValueIsReturned)
 	{
-		PwmValue pwmValue = { 0.1f, 0.05f };
-		EXPECT_CALL(_pwmService, ReadPin(1)).Times(1).WillOnce(Return(pwmValue));
+		float period = 0.1f, pulseWidth = 0.05f;
+		EXPECT_CALL(_pwmService, ReadFrequencyAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(1.0f / period), SetArgReferee<2>(pulseWidth)));
 		ASSERT_NEAR(0.5f, _operation->Execute<float>(), 0.001f);
 
-		pwmValue = { 0.025f, 0.004f };
-		EXPECT_CALL(_pwmService, ReadPin(1)).Times(1).WillOnce(Return(pwmValue));
+		period = 0.025f; pulseWidth = 0.004f;
+		EXPECT_CALL(_pwmService, ReadFrequencyAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(1.0f / period), SetArgReferee<2>(pulseWidth)));
 		ASSERT_NEAR(0.16f, _operation->Execute<float>(), 0.001f);
 
-		pwmValue = { 0.05f, 0.04f };
-		EXPECT_CALL(_pwmService, ReadPin(1)).Times(1).WillOnce(Return(pwmValue));
+		period = 0.05f; pulseWidth = 0.04f;
+		EXPECT_CALL(_pwmService, ReadFrequencyAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(1.0f / period), SetArgReferee<2>(pulseWidth)));
 		ASSERT_NEAR(0.8f, _operation->Execute<float>(), 0.001f);
 
-		pwmValue = { 0.05333333333333f, 0.04f };
-		EXPECT_CALL(_pwmService, ReadPin(1)).Times(1).WillOnce(Return(pwmValue));
+		period = 0.05333333333333f; pulseWidth = 0.04f;
+		EXPECT_CALL(_pwmService, ReadFrequencyAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(1.0f / period), SetArgReferee<2>(pulseWidth)));
 		ASSERT_NEAR(0.75f, _operation->Execute<float>(), 0.001f);
 	}
 }

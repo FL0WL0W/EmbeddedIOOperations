@@ -11,12 +11,12 @@ namespace EmbeddedIOOperations
 		_pwmService(pwmService),
 		_pin(pin)
 	{
-		_pwmService->InitPin(_pin, In, minFrequency);
+		_pwmService->InitInput(_pin, minFrequency);
 	}
 
 	float Operation_FrequencyPinRead::Execute()
 	{
-		return 1 / _pwmService->ReadPin(_pin).Period;
+		return _pwmService->ReadFrequency(_pin);
 	}
 
 	AbstractOperation *Operation_FrequencyPinRead::Create(const void *config, size_t  &sizeOut, const ServiceRegistry *serviceRegistry)
