@@ -21,7 +21,7 @@ namespace EmbeddedIOOperations
 		{
 			_digitalService->InitPin(_pin, Out);
 
-			_digitalService->WritePin(_pin, _normalOn);
+			_digitalService->Write(_pin, _normalOn);
 		}
 	}
 
@@ -40,7 +40,7 @@ namespace EmbeddedIOOperations
 					_digitalService->InitPin(_pin, Out);
 				}
 				
-				_digitalService->WritePin(_pin, !_normalOn);
+				_digitalService->Write(_pin, !_normalOn);
 			}
 		}
 		else 
@@ -56,7 +56,7 @@ namespace EmbeddedIOOperations
 					_digitalService->InitPin(_pin, Out);
 				}
 				
-				_digitalService->WritePin(_pin, _normalOn);
+				_digitalService->Write(_pin, _normalOn);
 			}
 		}
 	}

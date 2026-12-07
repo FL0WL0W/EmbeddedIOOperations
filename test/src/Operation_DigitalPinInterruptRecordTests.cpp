@@ -63,7 +63,7 @@ namespace UnitTests
 		ASSERT_EQ(0, record.Last);
 
 		EXPECT_CALL(_timerService, GetTick()).Times(2).WillRepeatedly(Return(10));
-	 	EXPECT_CALL(_digitalService, ReadPin(1)).Times(1).WillOnce(Return(false));
+		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(false));
 		_callBack();
         record = _operation->Execute<Record<bool>>();
 		ASSERT_EQ(1, record.Last);
@@ -72,7 +72,7 @@ namespace UnitTests
 		ASSERT_EQ(10, record.Frames[record.Last].Tick);
 
 		EXPECT_CALL(_timerService, GetTick()).Times(2).WillRepeatedly(Return(11));
-	 	EXPECT_CALL(_digitalService, ReadPin(1)).Times(1).WillOnce(Return(false));
+		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(false));
 		_callBack();
         record = _operation->Execute<Record<bool>>();
 		ASSERT_EQ(1, record.Last);
@@ -81,7 +81,7 @@ namespace UnitTests
 		ASSERT_EQ(10, record.Frames[record.Last].Tick);
 
 		EXPECT_CALL(_timerService, GetTick()).Times(2).WillRepeatedly(Return(12));
-	 	EXPECT_CALL(_digitalService, ReadPin(1)).Times(1).WillOnce(Return(true));
+		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(true));
 		_callBack();
         record = _operation->Execute<Record<bool>>();
 		ASSERT_EQ(2, record.Last);

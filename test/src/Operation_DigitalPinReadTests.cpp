@@ -62,25 +62,25 @@ namespace UnitTests
 
 	TEST_F(Operation_DigitalPinReadTests, WhenGettingHighForUninverted_ThenTrueIsReturned)
 	{
-		EXPECT_CALL(_digitalService, ReadPin(1)).Times(1).WillOnce(Return(true));
+		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(true));
 		ASSERT_EQ(true, _operationUninverted->Execute<bool>());
 	}
 
 	TEST_F(Operation_DigitalPinReadTests, WhenGettingLowForUninverted_ThenFalseIsReturned)
 	{
-		EXPECT_CALL(_digitalService, ReadPin(1)).Times(1).WillOnce(Return(false));
+		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(false));
 		ASSERT_EQ(false, _operationUninverted->Execute<bool>());
 	}
 
 	TEST_F(Operation_DigitalPinReadTests, WhenGettingHighForInverted_ThenFalseIsReturned)
 	{
-		EXPECT_CALL(_digitalService, ReadPin(2)).Times(1).WillOnce(Return(true));
+		EXPECT_CALL(_digitalService, Read(2)).Times(1).WillOnce(Return(true));
 		ASSERT_EQ(false, _operationInverted->Execute<bool>());
 	}
 
 	TEST_F(Operation_DigitalPinReadTests, WhenGettingLowForInverted_ThenTrueIsReturned)
 	{
-		EXPECT_CALL(_digitalService, ReadPin(2)).Times(1).WillOnce(Return(false));
+		EXPECT_CALL(_digitalService, Read(2)).Times(1).WillOnce(Return(false));
 		ASSERT_EQ(true, _operationInverted->Execute<bool>());
 	}
 }

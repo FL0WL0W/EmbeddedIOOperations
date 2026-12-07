@@ -16,7 +16,7 @@ namespace EmbeddedIOOperations
 
 	float Operation_AnalogPinRead::Execute()
 	{
-		return _analogService->ReadPin(_pin);
+		return _analogService->Read(_pin);
 	}
 
 	AbstractOperation *Operation_AnalogPinRead::Create(const void *config, size_t  &sizeOut, const ServiceRegistry *serviceRegistry)

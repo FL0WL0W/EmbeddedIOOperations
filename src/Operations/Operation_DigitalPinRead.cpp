@@ -18,8 +18,8 @@ namespace EmbeddedIOOperations
 	bool Operation_DigitalPinRead::Execute()
 	{
 		if (_inverted)
-			return !_digitalService->ReadPin(_pin);
-		return _digitalService->ReadPin(_pin);
+			return !_digitalService->Read(_pin);
+		return _digitalService->Read(_pin);
 	}
 
 	AbstractOperation *Operation_DigitalPinRead::Create(const void *config, size_t  &sizeOut, const ServiceRegistry *serviceRegistry)

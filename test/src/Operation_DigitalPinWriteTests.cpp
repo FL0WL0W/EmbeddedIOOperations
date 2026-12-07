@@ -45,7 +45,7 @@ namespace UnitTests
 			Config::AssignAndOffset<uint8_t>(buildConfig, _buildSizeNormalOff, 0x00);
 			
 			EXPECT_CALL(_digitalService, InitPin(1, Out)).Times(1);
-			EXPECT_CALL(_digitalService, WritePin(1, false)).Times(1);
+			EXPECT_CALL(_digitalService, Write(1, false)).Times(1);
 			_operationNormalOff = Operation_DigitalPinWrite::Create(configNormalOff, _sizeNormalOff, &_serviceRegistry);
 
 			void *configNormalOn = malloc( _expectedSize);
@@ -57,7 +57,7 @@ namespace UnitTests
 			Config::AssignAndOffset<uint8_t>(buildConfig, _buildSizeNormalOn, 0x01);
 
 			EXPECT_CALL(_digitalService, InitPin(2, Out)).Times(1);
-			EXPECT_CALL(_digitalService, WritePin(2, true)).Times(1);
+			EXPECT_CALL(_digitalService, Write(2, true)).Times(1);
 			_operationNormalOn = Operation_DigitalPinWrite::Create(configNormalOn, _sizeNormalOn, &_serviceRegistry);
 
 			void *configNormalOffHighZ = malloc(_expectedSize);
@@ -69,7 +69,7 @@ namespace UnitTests
 			Config::AssignAndOffset<uint8_t>(buildConfig, _buildSizeNormalOffHighZ, 0x02);
 
 			EXPECT_CALL(_digitalService, InitPin(3, Out)).Times(1);
-			EXPECT_CALL(_digitalService, WritePin(3, false)).Times(1);
+			EXPECT_CALL(_digitalService, Write(3, false)).Times(1);
 			_operationNormalOffHighZ = Operation_DigitalPinWrite::Create(configNormalOffHighZ, _sizeNormalOffHighZ, &_serviceRegistry);
 
 			void *configNormalOnHighZ = malloc(_expectedSize);
@@ -99,25 +99,25 @@ namespace UnitTests
 	
 	TEST_F(Operation_DigitalPinWriteTests, WhenWritingTrueForNormalOff_ThenPinWrittenTrue)
 	{
-		EXPECT_CALL(_digitalService, WritePin(1, true)).Times(1);
+		EXPECT_CALL(_digitalService, Write(1, true)).Times(1);
 		_operationNormalOff->Execute(true);
 	}
 	
 	TEST_F(Operation_DigitalPinWriteTests, WhenWritingFalseForNormalOff_ThenPinWrittenFalse)
 	{
-		EXPECT_CALL(_digitalService, WritePin(1, false)).Times(1);
+		EXPECT_CALL(_digitalService, Write(1, false)).Times(1);
 		_operationNormalOff->Execute(false);
 	}
 	
 	TEST_F(Operation_DigitalPinWriteTests, WhenWritingTrueForNormalOn_ThenPinWrittenFalse)
 	{
-		EXPECT_CALL(_digitalService, WritePin(2, false)).Times(1);
+		EXPECT_CALL(_digitalService, Write(2, false)).Times(1);
 		_operationNormalOn->Execute(true);
 	}
 	
 	TEST_F(Operation_DigitalPinWriteTests, WhenWritingFalseForNormalOn_ThenPinWrittenTrue)
 	{
-		EXPECT_CALL(_digitalService, WritePin(2, true)).Times(1);
+		EXPECT_CALL(_digitalService, Write(2, true)).Times(1);
 		_operationNormalOn->Execute(false);
 	}
 	
@@ -130,14 +130,14 @@ namespace UnitTests
 	TEST_F(Operation_DigitalPinWriteTests, WhenWritingFalseForNormalOffHighZ_ThenPinWrittenFalse)
 	{
 		EXPECT_CALL(_digitalService, InitPin(3, Out)).Times(1);
-		EXPECT_CALL(_digitalService, WritePin(3, false)).Times(1);
+		EXPECT_CALL(_digitalService, Write(3, false)).Times(1);
 		_operationNormalOffHighZ->Execute(false);
 	}
 	
 	TEST_F(Operation_DigitalPinWriteTests, WhenWritingTrueForNormalOnHighZ_ThenPinWrittenFalse)
 	{
 		EXPECT_CALL(_digitalService, InitPin(4, Out)).Times(1);
-		EXPECT_CALL(_digitalService, WritePin(4, false)).Times(1);
+		EXPECT_CALL(_digitalService, Write(4, false)).Times(1);
 		_operationNormalOnHighZ->Execute(true);
 	}
 	
