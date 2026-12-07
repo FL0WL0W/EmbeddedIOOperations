@@ -7,6 +7,7 @@
 #include "Operations/Operation_FrequencyPinRead.h"
 #include "Operations/Operation_PulseWidthPinRead.h"
 #include "Operations/Operation_DigitalPinWrite.h"
+#include "Operations/Operation_HBridgeWrite.h"
 #include "Operations/Operation_PwmPinWritePeriodAndPulseWidth.h"
 #include "Operations/Operation_PwmPinWriteFrequency.h"
 #include "Operations/Operation_PwmPinWritePulseWidth.h"
@@ -37,7 +38,7 @@
 namespace EmbeddedIOOperations
 {
 	template<uint32_t idOffset, OperationArchitecture::OperationFactory *factory, ServiceRegistry *serviceRegistry>
-	constexpr std::array<OperationArchitecture::OperationFactoryEntry, 31> EmbeddedIOOperationFactoryEntries ={{
+	constexpr std::array<OperationArchitecture::OperationFactoryEntry, 32> EmbeddedIOOperationFactoryEntries ={{
 		{ idOffset + 1, [](const void *config, size_t &sizeOut) { return Operation_AnalogPinRead::Create(config, sizeOut, serviceRegistry); } },
 		{ idOffset + 2, [](const void *config, size_t &sizeOut) { return Operation_DigitalPinRead::Create(config, sizeOut, serviceRegistry); } },
 		{ idOffset + 3, [](const void *config, size_t &sizeOut) { return Operation_DigitalPinInterruptRecord::Create(config, sizeOut, serviceRegistry); } },
@@ -68,7 +69,8 @@ namespace EmbeddedIOOperations
         { idOffset + 28, [](const void *config, size_t &sizeOut) { return Operation_PwmPinWritePeriod::Create(config, sizeOut, serviceRegistry); } },
         { idOffset + 29, [](const void *config, size_t &sizeOut) { return Operation_PwmPinReadPeriodAndDutyCycle::Create(config, sizeOut, serviceRegistry); } },
         { idOffset + 30, [](const void *config, size_t &sizeOut) { return Operation_PwmPinWritePeriodAndDutyCycle::Create(config, sizeOut, serviceRegistry); } },
-        { idOffset + 31, [](const void *config, size_t &sizeOut) { return Operation_PwmPinReadPeriodAndPulseWidth::Create(config, sizeOut, serviceRegistry); } }
+        { idOffset + 31, [](const void *config, size_t &sizeOut) { return Operation_PwmPinReadPeriodAndPulseWidth::Create(config, sizeOut, serviceRegistry); } },
+        { idOffset + 32, [](const void *config, size_t &sizeOut) { return Operation_HBridgeWrite::Create(config, sizeOut, serviceRegistry); } }
 	}};
 }
 #endif
