@@ -15,11 +15,11 @@ namespace EmbeddedIOOperations
 
     void Operation_PwmPinWriteFrequencyAndDutyCycle::Execute(float frequency, float dutyCycle)
     {
-        if (!std::isfinite(frequency) || frequency <= 0.0f || !std::isfinite(dutyCycle) || dutyCycle < 0.0f || dutyCycle > 1.0f)
+        if (!std::isfinite(frequency) || frequency <= 0.0f || !std::isfinite(1.0f / frequency) || !std::isfinite(dutyCycle) || dutyCycle < 0.0f || dutyCycle > 1.0f)
             return;
         if (!_initialized)
         {
-            _pwmService->InitOutput(_pin, frequency, dutyCycle / frequency);
+            _pwmService->InitOutput(_pin, 1.0f / frequency, dutyCycle / frequency);
             _initialized = true;
         }
         else

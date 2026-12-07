@@ -15,15 +15,15 @@ namespace EmbeddedIOOperations
 
     void Operation_PwmPinWritePeriodAndPulseWidth::Execute(float period, float pulseWidth)
     {
-        if (!std::isfinite(period) || period <= 0.0f || !std::isfinite(1.0f / period) || !std::isfinite(pulseWidth) || pulseWidth < 0.0f || pulseWidth > period)
+        if (!std::isfinite(period) || period <= 0.0f || !std::isfinite(pulseWidth) || pulseWidth < 0.0f || pulseWidth > period)
             return;
         if (!_initialized)
         {
-            _pwmService->InitOutput(_pin, 1.0f / period, pulseWidth);
+            _pwmService->InitOutput(_pin, period, pulseWidth);
             _initialized = true;
         }
         else
-            _pwmService->WriteFrequencyAndPulseWidth(_pin, 1.0f / period, pulseWidth);
+            _pwmService->WritePeriodAndPulseWidth(_pin, period, pulseWidth);
     }
 
     AbstractOperation* Operation_PwmPinWritePeriodAndPulseWidth::Create(

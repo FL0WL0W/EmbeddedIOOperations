@@ -17,6 +17,11 @@ namespace
     class PwmMock : public MockPwmService
     {
     public:
+        MOCK_METHOD3(ReadFrequencyAndPulseWidth, void(pwmpin_t, float&, float&));
+        MOCK_METHOD3(WriteFrequencyAndPulseWidth, void(pwmpin_t, float, float));
+        MOCK_METHOD2(WritePeriod, void(pwmpin_t, float));
+        MOCK_METHOD3(ReadPeriodAndDutyCycle, void(pwmpin_t, float&, float&));
+        MOCK_METHOD3(WritePeriodAndDutyCycle, void(pwmpin_t, float, float));
         MOCK_METHOD2(WriteFrequency, void(pwmpin_t, float));
         MOCK_METHOD2(WritePulseWidth, void(pwmpin_t, float));
         MOCK_METHOD2(WriteDuty, void(pwmpin_t, float));
@@ -29,8 +34,8 @@ namespace
         StrictMock<PwmMock> pwm;
         Operation_PwmPinWritePeriodAndPulseWidth operation(&pwm, 7);
         InSequence sequence;
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
-        EXPECT_CALL(pwm, WriteFrequencyAndPulseWidth(7, FloatEq(500.0f), 0.001f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
+        EXPECT_CALL(pwm, WritePeriodAndPulseWidth(7, FloatEq(0.002f), 0.001f));
         operation.Execute(0.001f, 0.00025f);
         operation.Execute(0.002f, 0.001f);
     }
@@ -50,7 +55,7 @@ namespace
         size_t consumed = 0;
         std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWritePeriodAndPulseWidth::Create(config, consumed, &registry));
         EXPECT_EQ(consumed, expected);
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         operation->Execute(0.001f, 0.00025f);
     }
 
@@ -59,7 +64,7 @@ namespace
         StrictMock<PwmMock> pwm;
         Operation_PwmPinWriteFrequencyAndPulseWidth operation(&pwm, 7);
         InSequence sequence;
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WriteFrequencyAndPulseWidth(7, 2000.0f, 0.000125f));
         operation.Execute(1000.0f, 0.00025f);
         operation.Execute(2000.0f, 0.000125f);
@@ -80,7 +85,7 @@ namespace
         size_t consumed = 0;
         std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWriteFrequencyAndPulseWidth::Create(config, consumed, &registry));
         EXPECT_EQ(consumed, expected);
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         operation->Execute(1000.0f, 0.00025f);
     }
 
@@ -89,7 +94,7 @@ namespace
         StrictMock<PwmMock> pwm;
         Operation_PwmPinWriteFrequencyAndDutyCycle operation(&pwm, 7);
         InSequence sequence;
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WriteFrequencyAndDuty(7, 2000.0f, 0.75f));
         operation.Execute(1000.0f, 0.25f);
         operation.Execute(2000.0f, 0.75f);
@@ -110,7 +115,7 @@ namespace
         size_t consumed = 0;
         std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWriteFrequencyAndDutyCycle::Create(config, consumed, &registry));
         EXPECT_EQ(consumed, expected);
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         operation->Execute(1000.0f, 0.25f);
     }
 
@@ -119,7 +124,7 @@ namespace
         StrictMock<PwmMock> pwm;
         Operation_PwmPinWriteFrequency operation(&pwm, 7, 0.25f);
         InSequence sequence;
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WriteFrequency(7, 2000.0f));
         operation.Execute(1000.0f);
         operation.Execute(2000.0f);
@@ -141,7 +146,7 @@ namespace
         size_t consumed = 0;
         std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWriteFrequency::Create(config, consumed, &registry));
         EXPECT_EQ(consumed, expected);
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         operation->Execute(1000.0f);
     }
 
@@ -150,7 +155,7 @@ namespace
         StrictMock<PwmMock> pwm;
         Operation_PwmPinWritePulseWidth operation(&pwm, 7, 1000.0f);
         InSequence sequence;
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WritePulseWidth(7, 0.0005f));
         operation.Execute(0.00025f);
         operation.Execute(0.0005f);
@@ -172,7 +177,7 @@ namespace
         size_t consumed = 0;
         std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWritePulseWidth::Create(config, consumed, &registry));
         EXPECT_EQ(consumed, expected);
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         operation->Execute(0.00025f);
     }
 
@@ -181,7 +186,7 @@ namespace
         StrictMock<PwmMock> pwm;
         Operation_PwmPinWriteDutyCycle operation(&pwm, 7, 1000.0f);
         InSequence sequence;
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WriteDuty(7, 0.75f));
         operation.Execute(0.25f);
         operation.Execute(0.75f);
@@ -203,7 +208,7 @@ namespace
         size_t consumed = 0;
         std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWriteDutyCycle::Create(config, consumed, &registry));
         EXPECT_EQ(consumed, expected);
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         operation->Execute(0.25f);
     }
 
@@ -274,11 +279,71 @@ namespace
         StrictMock<PwmMock> pwm;
         Operation_PwmPinWritePeriodAndPulseWidth operation(&pwm, 7);
         operation.Execute(0.0f, 0.0f);
-        operation.Execute(std::numeric_limits<float>::denorm_min(), 0.0f);
         operation.Execute(0.001f, std::numeric_limits<float>::quiet_NaN());
         operation.Execute(0.001f, 0.002f);
-        EXPECT_CALL(pwm, InitOutput(7, FloatEq(1000.0f), 0.00025f));
+        EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         operation.Execute(0.001f, 0.00025f);
+    }
+
+    TEST(PwmOperationsTests, WritePeriodInitializesThenUsesItsPeriodServiceMethod)
+    {
+        StrictMock<PwmMock> pwm;
+        Operation_PwmPinWritePeriod operation(&pwm, 7, 0.25f);
+        InSequence sequence;
+        EXPECT_CALL(pwm, InitOutput(7, 0.001f, 0.00025f));
+        EXPECT_CALL(pwm, WritePeriod(7, 0.002f));
+        operation.Execute(0.001f);
+        operation.Execute(0.002f);
+    }
+
+    TEST(PwmOperationsTests, WritePeriodAndDutyCycleInitializesThenUsesItsPeriodServiceMethod)
+    {
+        StrictMock<PwmMock> pwm;
+        Operation_PwmPinWritePeriodAndDutyCycle operation(&pwm, 7);
+        InSequence sequence;
+        EXPECT_CALL(pwm, InitOutput(7, 0.001f, 0.00025f));
+        EXPECT_CALL(pwm, WritePeriodAndDutyCycle(7, 0.002f, 0.75f));
+        operation.Execute(0.001f, 0.25f);
+        operation.Execute(0.002f, 0.75f);
+    }
+
+    TEST(PwmOperationsTests, ReadPeriodAndPulseWidthWritesBothPackageOutputsFromOneSnapshot)
+    {
+        StrictMock<PwmMock> pwm;
+        EXPECT_CALL(pwm, InitInput(7, 2.0f));
+        Variable period(0.0f), second(0.0f);
+        Operation_Package package(new Operation_PwmPinReadPeriodAndPulseWidth(&pwm, 7, 2),
+            new Variable*[2]{&period, &second}, 2);
+        EXPECT_CALL(pwm, ReadPeriodAndPulseWidth(7, _, _))
+            .WillOnce(DoAll(SetArgReferee<1>(0.001f), SetArgReferee<2>(0.00025f)));
+        package.Execute();
+        EXPECT_FLOAT_EQ(static_cast<float>(period), 0.001f);
+        EXPECT_FLOAT_EQ(static_cast<float>(second), 0.00025f);
+    }
+
+    TEST(PwmOperationsTests, ReadPeriodAndDutyCycleWritesBothPackageOutputsFromOneSnapshot)
+    {
+        StrictMock<PwmMock> pwm;
+        EXPECT_CALL(pwm, InitInput(7, 2.0f));
+        Variable period(0.0f), second(0.0f);
+        Operation_Package package(new Operation_PwmPinReadPeriodAndDutyCycle(&pwm, 7, 2),
+            new Variable*[2]{&period, &second}, 2);
+        EXPECT_CALL(pwm, ReadPeriodAndDutyCycle(7, _, _))
+            .WillOnce(DoAll(SetArgReferee<1>(0.001f), SetArgReferee<2>(0.25f)));
+        package.Execute();
+        EXPECT_FLOAT_EQ(static_cast<float>(period), 0.001f);
+        EXPECT_FLOAT_EQ(static_cast<float>(second), 0.25f);
+    }
+
+    TEST(PwmOperationsTests, ReadPeriodUsesNativePeriodWithoutReciprocal)
+    {
+        StrictMock<PwmMock> pwm;
+        EXPECT_CALL(pwm, InitInput(7, 2.0f));
+        Operation_PwmPinReadPeriod operation(&pwm, 7, 2);
+        const float period = std::numeric_limits<float>::denorm_min();
+        EXPECT_CALL(pwm, ReadPeriodAndPulseWidth(7, _, _))
+            .WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(0.0f)));
+        EXPECT_FLOAT_EQ(operation.Execute(), period);
     }
 
     OperationFactory factory;
@@ -290,7 +355,7 @@ namespace
         StrictMock<PwmMock> pwm;
         factoryRegistry.Register<IPwmService>(&pwm);
         factory.Register(entries.data(), entries.size());
-        const uint32_t ids[] = {20008, 20020, 20021, 20022, 20023, 20024, 20025, 20026};
+        const uint32_t ids[] = {20008, 20020, 20021, 20022, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031};
         for (uint32_t id : ids)
         {
             alignas(float) unsigned char config[16] = {};
@@ -298,9 +363,9 @@ namespace
             size_t written = 0;
             Config::AssignAndOffset<uint32_t>(cursor, written, id);
             Config::AssignAndOffset<uint16_t>(cursor, written, 7);
-            if (id >= 20020 && id <= 20022)
-                Config::AssignAndOffset<float>(cursor, written, id == 20020 ? 0.25f : 1000.0f);
-            if (id == 20025 || id == 20026)
+            if ((id >= 20020 && id <= 20022) || id == 20028)
+                Config::AssignAndOffset<float>(cursor, written, (id == 20020 || id == 20028) ? 0.25f : 1000.0f);
+            if (id == 20025 || id == 20026 || id == 20027 || id == 20029 || id == 20031)
             {
                 Config::AssignAndOffset<uint16_t>(cursor, written, 2);
                 EXPECT_CALL(pwm, InitInput(7, 2.0f));

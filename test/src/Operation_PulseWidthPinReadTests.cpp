@@ -48,19 +48,19 @@ namespace UnitTests
 	TEST_F(Operation_PulseWidthPinReadTests, WhenGettingValue_ThenCorrectValueIsReturned)
 	{
 		float period = 0.1f, pulseWidth = 0.05f;
-		EXPECT_CALL(_pwmService, ReadFrequencyAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(1.0f / period), SetArgReferee<2>(pulseWidth)));
+		EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
 		ASSERT_NEAR(0.05f, _operation->Execute<float>(), 0.001f);
 
 		period = 0.025f; pulseWidth = 0.004f;
-		EXPECT_CALL(_pwmService, ReadFrequencyAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(1.0f / period), SetArgReferee<2>(pulseWidth)));
+		EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
 		ASSERT_NEAR(0.004f, _operation->Execute<float>(), 0.001f);
 
 		period = 0.05f; pulseWidth = 0.04f;
-		EXPECT_CALL(_pwmService, ReadFrequencyAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(1.0f / period), SetArgReferee<2>(pulseWidth)));
+		EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
 		ASSERT_NEAR(0.04f, _operation->Execute<float>(), 0.001f);
 
 		period = 0.05333333333333f; pulseWidth = 0.04f;
-		EXPECT_CALL(_pwmService, ReadFrequencyAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(1.0f / period), SetArgReferee<2>(pulseWidth)));
+		EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
 		ASSERT_NEAR(0.04f, _operation->Execute<float>(), 0.001f);
 	}
 }

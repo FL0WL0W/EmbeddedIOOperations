@@ -15,11 +15,11 @@ namespace EmbeddedIOOperations
 
     void Operation_PwmPinWritePulseWidth::Execute(float pulseWidth)
     {
-        if (!std::isfinite(_frequency) || _frequency <= 0.0f || !std::isfinite(pulseWidth) || pulseWidth < 0.0f || pulseWidth > 1.0f / _frequency)
+        if (!std::isfinite(_frequency) || _frequency <= 0.0f || !std::isfinite(1.0f / _frequency) || !std::isfinite(1.0f / _frequency) || !std::isfinite(pulseWidth) || pulseWidth < 0.0f || pulseWidth > 1.0f / _frequency)
             return;
         if (!_initialized)
         {
-            _pwmService->InitOutput(_pin, _frequency, pulseWidth);
+            _pwmService->InitOutput(_pin, 1.0f / _frequency, pulseWidth);
             _initialized = true;
         }
         else
