@@ -6,7 +6,7 @@ using namespace OperationArchitecture;
 #ifdef COMMUNICATIONHANDLER_GETVARIABLE_H
 namespace EmbeddedIOOperations
 {	
-	CommunicationHandler_GetVariable::CommunicationHandler_GetVariable(GeneratorMap<Variable> *variableMap) :
+	CommunicationHandler_GetVariable::CommunicationHandler_GetVariable(VariableMap *variableMap) :
 		_variableMap(variableMap)
 	{
 	}

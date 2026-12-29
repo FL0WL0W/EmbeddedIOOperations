@@ -1,5 +1,5 @@
 #include "Variable.h"
-#include "GeneratorMap.h"
+#include "VariableMap.h"
 #include "ICommunicationService.h"
 
 #ifndef COMMUNICATIONHANDLER_GETVARIABLE_H
@@ -10,9 +10,9 @@ namespace EmbeddedIOOperations
 	class CommunicationHandler_GetVariable
 	{
 	protected:
-		OperationArchitecture::GeneratorMap<OperationArchitecture::Variable> *_variableMap;
+		OperationArchitecture::VariableMap *_variableMap;
 	public:
-		CommunicationHandler_GetVariable(OperationArchitecture::GeneratorMap<OperationArchitecture::Variable> *variableMap);
+		CommunicationHandler_GetVariable(OperationArchitecture::VariableMap *variableMap);
 		size_t Receive(EmbeddedIOServices::ICommunicationService *sendService, const void* buf, size_t length);
 	};
 }
