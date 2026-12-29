@@ -16,55 +16,21 @@ namespace EmbeddedIOOperations
 		if(length < sizeof(uint32_t))//make sure there are enough bytes to process a request
 			return 0;
 
-		const uint32_t variableID = *reinterpret_cast<const uint32_t *>(data); //grab variable ID from data
-		data = reinterpret_cast<const uint32_t *>(data) + 1; //ofset data
-		
-		std::map<uint32_t, Variable*>::iterator it = _variableMap->find(variableID); //get the variable
-		size_t size = 0;
-		if (it != _variableMap->end() && (size = it->second->Size()) > 0)
+		uint32_t variableID;
+		std::memcpy(&variableID, data, sizeof(variableID));
+		const Variable *variable = _variableMap->Get(variableID);
+		const size_t size = variable ? variable->Size() : 0;
+		if (sendService->Ready())
 		{
-			uint8_t variableBuff[sizeof(VariableType) + size];//create a buffer for the returned message
-			variableBuff[0] = it->second->Type;//type is the first byte returned
-			if(it->second->Type == POINTER || it->second->Type == BIGOTHER)//if it is a pointer
+			uint8_t variableBuff[sizeof(VariableType) + size];
+			variableBuff[0] = size ? variable->Type : VOID;
+			if (size)
 			{
-				//unknown pointer size
-				if(size == 0)
-				{
-					if(length < sizeof(uint32_t) + sizeof(uint8_t))//make sure there are enough bytes to process a request
-						return 0;
-					const uint8_t offset = *reinterpret_cast<const uint8_t *>(data); //grab offset from data
-					data = reinterpret_cast<const uint8_t *>(data) + 1; //ofset data
-					
-					std::memcpy(&variableBuff[sizeof(VariableType)], reinterpret_cast<uint64_t *>(it->second->POINTERValue) + offset, sizeof(uint64_t));
-					//send the message back
-					if(sendService->Ready())
-						sendService->Send(variableBuff, sizeof(VariableType) + sizeof(uint64_t));
-					return sizeof(uint32_t) + sizeof(uint8_t);//return number of bytes handled
-				}
-				//known pointer size
-				else
-				{
-					std::memcpy(&variableBuff[sizeof(VariableType)], it->second->POINTERValue, size);
-					//send the message back
-					if(sendService->Ready())
-						sendService->Send(variableBuff, sizeof(VariableType) + size);
-				}
+				const void *value = variable->Type == POINTER || variable->Type == BIGOTHER
+					? variable->POINTERValue : variable->ValueArray;
+				std::memcpy(variableBuff + sizeof(VariableType), value, size);
 			}
-			else
-			{
-				std::memcpy(&variableBuff[sizeof(VariableType)], it->second->ValueArray, size);
-				//send the message back
-				if(sendService->Ready())
-					sendService->Send(variableBuff, sizeof(VariableType) + size);
-			}
-		}
-		else
-		{
-			uint8_t variableBuff[sizeof(VariableType)];//create a buffer for the returned message
-			variableBuff[0] = VOID;
-			//send the message back
-			if(sendService->Ready())
-				sendService->Send(variableBuff, sizeof(VariableType));
+			sendService->Send(variableBuff, sizeof(variableBuff));
 		}
 
 		return sizeof(uint32_t);//return number of bytes handled
