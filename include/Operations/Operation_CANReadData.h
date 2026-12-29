@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstring>
-#include "Operations/Interpreter.h"
+#include "Operations/Binding.h"
 #include <new>
 #include "ICANService.h"
 
@@ -9,6 +9,7 @@ namespace EmbeddedIOOperations
 {
     template<EmbeddedIOServices::ICANService *const &CANService>
     class Operation_CANReadData
+        : public OperationArchitecture::ConfiguredOperation<EmbeddedIOServices::CANIdentifier_t>
     {
     protected:
         OperationArchitecture::OperationReference _operation;
@@ -18,18 +19,17 @@ namespace EmbeddedIOOperations
         volatile bool _dataChanged = false;
 
     public:
-        using Config = EmbeddedIOServices::CANIdentifier_t;
         static constexpr int ChildSlots = 1;
 
         static void *Create(const void *data, OperationArchitecture::OperationReference child)
         {
-            return new (std::nothrow) Operation_CANReadData(child, *static_cast<const Config *>(data));
+            return new (std::nothrow) Operation_CANReadData(child, static_cast<const Config *>(data));
         }
 
-        Operation_CANReadData(OperationArchitecture::OperationReference operation,
-            const EmbeddedIOServices::CANIdentifier_t identifier) :
+        Operation_CANReadData(OperationArchitecture::OperationReference operation, const Config *config) :
+            ConfiguredOperation(config),
             _operation(operation),
-            _canReceiveCallbackId(CANService->RegisterReceiveCallBack(identifier,
+            _canReceiveCallbackId(CANService->RegisterReceiveCallBack(Configuration(),
                 [this](EmbeddedIOServices::can_send_callback_t, const EmbeddedIOServices::CANData_t data, uint8_t) {
                     Sample(data);
                 }))

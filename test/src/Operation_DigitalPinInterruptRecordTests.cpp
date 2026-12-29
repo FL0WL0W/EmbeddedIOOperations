@@ -18,6 +18,7 @@ namespace UnitTests
 		inline static IDigitalService *digitalService;
 		inline static ITimerService *timerService;
 		using Recorder = Operation_DigitalPinInterruptRecord<digitalService, timerService>;
+		Recorder::Config _config{1, 0, 0, 8, 0};
 		callback_t _callBack;
 		std::unique_ptr<Recorder> _operation;
 
@@ -28,7 +29,7 @@ namespace UnitTests
 			EXPECT_CALL(_timerService, GetTicksPerSecond()).WillOnce(Return(1000));
 			EXPECT_CALL(_digitalService, AttachInterrupt(1, _)).WillOnce(SaveArg<1>(&_callBack));
 			EXPECT_CALL(_digitalService, DetachInterrupt(1));
-			_operation = std::make_unique<Recorder>(1, false, 8);
+			_operation = std::make_unique<Recorder>(&_config);
 		}
 	};
 
@@ -38,6 +39,16 @@ namespace UnitTests
 		const auto record = _operation->Execute();
 		EXPECT_EQ(8, record.Length);
 		EXPECT_EQ(1000u, record.TicksPerSecond);
+	}
+
+	TEST_F(Operation_DigitalPinInterruptRecordTests, ReadsInversionFromTheBoundConfig)
+	{
+		_config.Inverted = 1;
+		EXPECT_CALL(_timerService, GetTick()).Times(2).WillRepeatedly(Return(10));
+		EXPECT_CALL(_digitalService, Read(1)).WillOnce(Return(false));
+		_callBack();
+		const auto record = _operation->Execute();
+		EXPECT_TRUE(record.Frames[record.Last].State);
 	}
 
 	TEST_F(Operation_DigitalPinInterruptRecordTests, WhenRecordingThenNonToggleStatesDoNotTriggerAFrame)

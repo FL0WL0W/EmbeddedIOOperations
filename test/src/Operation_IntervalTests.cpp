@@ -32,9 +32,9 @@ namespace
         struct
         {
             Instruction parent;
-            float config;
+            Operation_IntervalConfig config;
             Instruction nested;
-        } image{{20014, 20}, 0.5f, {50001, 8}};
+        } image{{20014, 20}, {0.5f}, {50001, 8}};
         VariableMap map;
         Interpreter interpreter;
         Root root{1};
@@ -54,5 +54,8 @@ namespace
         check(5, 5, 5);
         check(8, 6, 5);
         check(10, 7, 7);
+        image.config.Period = 0.2f;
+        check(11, 8, 7);
+        check(12, 9, 9);
     }
 }

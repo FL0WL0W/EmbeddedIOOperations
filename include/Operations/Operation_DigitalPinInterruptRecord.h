@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Operations/Interpreter.h"
+#include "Operations/Binding.h"
 #include "Record.h"
 #include "IDigitalService.h"
 
@@ -18,15 +18,12 @@ namespace EmbeddedIOOperations
     template<EmbeddedIOServices::IDigitalService *const &DigitalService,
              EmbeddedIOServices::ITimerService *const &TimerService>
     class Operation_DigitalPinInterruptRecord
+        : public OperationArchitecture::ConfiguredOperation<Operation_DigitalPinInterruptRecordConfig>
     {
     protected:
-        const uint16_t _pin;
-        const bool _inverted;
         RecordBuffer<bool> _record;
 
     public:
-        using Config = Operation_DigitalPinInterruptRecordConfig;
-
         static int Check(const void *data, size_t)
         {
             return static_cast<const Config *>(data)->Length ? 1 : -1;
@@ -34,23 +31,21 @@ namespace EmbeddedIOOperations
 
         static void *Create(const void *data, OperationArchitecture::OperationReference)
         {
-            const auto &config = *static_cast<const Config *>(data);
-            return CreateRecorder<Operation_DigitalPinInterruptRecord>(config.Pin, config.Inverted != 0, config.Length);
+            return CreateRecorder<Operation_DigitalPinInterruptRecord>(static_cast<const Config *>(data));
         }
 
-        Operation_DigitalPinInterruptRecord(uint16_t pin, bool inverted, uint16_t length) :
-            _pin(pin),
-            _inverted(inverted),
-            _record(length, TimerService->GetTicksPerSecond())
+        explicit Operation_DigitalPinInterruptRecord(const Config *config) :
+            ConfiguredOperation(config),
+            _record(config->Length, TimerService->GetTicksPerSecond())
         {
             if (_record.Frames && _record.Length)
-                DigitalService->AttachInterrupt(_pin, [this]() { this->Sample(); });
+                DigitalService->AttachInterrupt(config->Pin, [this]() { this->Sample(); });
         }
 
         ~Operation_DigitalPinInterruptRecord()
         {
             if (_record.Frames && _record.Length)
-                DigitalService->DetachInterrupt(_pin);
+                DigitalService->DetachInterrupt(Configuration().Pin);
         }
 
         Record<bool> Execute()
@@ -74,9 +69,10 @@ namespace EmbeddedIOOperations
 
         void Sample()
         {
+            const auto &config = Configuration();
             const uint16_t last = (_record.Last + 1) % _record.Length;
             _record.Frames[last].Tick = TimerService->GetTick();
-            _record.Frames[last].State = DigitalService->Read(_pin) ^ _inverted;
+            _record.Frames[last].State = DigitalService->Read(config.Pin) != (config.Inverted != 0);
             //only record toggles
             if(_record.Frames[last].State == _record.Frames[_record.Last].State && _record.Frames[_record.Last].Valid)
                 return;

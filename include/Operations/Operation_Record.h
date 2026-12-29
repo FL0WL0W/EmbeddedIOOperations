@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Operations/Interpreter.h"
+#include "Operations/Binding.h"
 #include "Record.h"
 #include <atomic>
 #include <memory>
@@ -16,11 +16,11 @@ namespace EmbeddedIOOperations
 
     template<typename state_t, EmbeddedIOServices::ITimerService *const &TimerService>
     class Operation_Record
+        : public OperationArchitecture::ConfiguredOperation<Operation_RecordConfig>
     {
     protected:
         OperationArchitecture::OperationReference _sampleOperation;
         RecordBuffer<state_t> _record;
-        const EmbeddedIOServices::tick_t _sampleRateTicks;
 
         // The timer owns each one-shot callback. An outstanding callback can
         // outlive the recorder, so detach its target on teardown.
@@ -30,6 +30,22 @@ namespace EmbeddedIOOperations
             EmbeddedIOServices::tick_t deadline;
         };
         std::shared_ptr<Sampling> _sampling;
+
+        EmbeddedIOServices::tick_t PeriodTicks() const
+        {
+            return static_cast<EmbeddedIOServices::tick_t>(Configuration().Period * _record.TicksPerSecond);
+        }
+
+        void StartSampling(EmbeddedIOServices::tick_t period)
+        {
+            if (!_sampling)
+            {
+                _sampling = std::make_shared<Sampling>();
+                _sampling->target = this;
+            }
+            _sampling->deadline = TimerService->GetTick() + period;
+            ScheduleSample();
+        }
 
         void ScheduleSample()
         {
@@ -41,16 +57,18 @@ namespace EmbeddedIOOperations
 
         void SampleOnInterval()
         {
+            const auto period = PeriodTicks();
+            if (!period) return;
+
             Sample();
             // Stay on the original grid, skipping missed periods across tick wrap.
             const auto now = TimerService->GetTick();
             const auto elapsed = now - _sampling->deadline;
-            _sampling->deadline = now + (_sampleRateTicks - elapsed % _sampleRateTicks);
+            _sampling->deadline = now + (period - elapsed % period);
             ScheduleSample();
         }
 
     public:
-        using Config = Operation_RecordConfig;
         static constexpr int ChildSlots = 1;
 
         static int Check(const void *data, size_t)
@@ -62,23 +80,17 @@ namespace EmbeddedIOOperations
 
         static void *Create(const void *data, OperationArchitecture::OperationReference child)
         {
-            const auto &config = *static_cast<const Config *>(data);
-            return CreateRecorder<Operation_Record>(child, config.Period, config.Length);
+            return CreateRecorder<Operation_Record>(child, static_cast<const Config *>(data));
         }
 
-        // The serialized sampleRate is a period in seconds. Zero samples on Execute.
-        Operation_Record(OperationArchitecture::OperationReference sampleOperation, float sampleRate, uint16_t length) :
+        Operation_Record(OperationArchitecture::OperationReference sampleOperation, const Config *config) :
+            ConfiguredOperation(config),
             _sampleOperation(sampleOperation),
-            _record(length, TimerService->GetTicksPerSecond()),
-            _sampleRateTicks(sampleRate > 0 ? sampleRate * _record.TicksPerSecond : 0)
+            _record(config->Length, TimerService->GetTicksPerSecond())
         {
-            if (_sampleRateTicks && _record.Length && _record.Frames)
-            {
-                _sampling = std::make_shared<Sampling>();
-                _sampling->target = this;
-                _sampling->deadline = TimerService->GetTick() + _sampleRateTicks;
-                ScheduleSample();
-            }
+            const auto period = PeriodTicks();
+            if (period && _record.Length && _record.Frames)
+                StartSampling(period);
         }
 
         ~Operation_Record()
@@ -103,13 +115,13 @@ namespace EmbeddedIOOperations
                     _record.Frames[i].Valid = false;
             }
 
-            if (!_sampleRateTicks)
+            const auto period = PeriodTicks();
+            if (!period)
                 Sample();
-            else if (_sampling.use_count() == 1)
+            else if (_sampling.use_count() <= 1)
             {
                 // A full timer queue drops the callback and its reference.
-                _sampling->deadline = TimerService->GetTick() + _sampleRateTicks;
-                ScheduleSample();
+                StartSampling(period);
             }
 
             return _record;

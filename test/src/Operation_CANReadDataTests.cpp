@@ -13,6 +13,8 @@ namespace
 {
     MockCANService can;
     constexpr ICANService *canService = &can;
+    using Reader = Operation_CANReadData<canService>;
+    static_assert(Binding::Configured<Reader>);
 
     class Operation_CANReadDataTests : public ::testing::Test
     {
@@ -27,13 +29,13 @@ namespace
         static constexpr auto entries = CombineOperations(IO::Operations<Services>(),
             std::array<OperationEntry, 1>{Bind<Sink>(50001)});
         VariableMap map;
-        Interpreter interpreter;
         struct
         {
             Instruction parent;
-            CANIdentifier_t config;
+            Reader::Config config;
             Instruction nested;
         } image{{20015, 20}, {1,0}, {50001, 8}};
+        Interpreter interpreter;
         OperationReference operation{&interpreter, &image.parent};
         void SetUp() override
         {

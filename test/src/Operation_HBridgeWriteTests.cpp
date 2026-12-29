@@ -117,7 +117,8 @@ namespace
                 const uint8_t flags = zero | (disabled << 4) | 0x88U;
                 digitalService = &digital;
                 pwmService = &pwm;
-                Bridge operation(7, 8, 9, 1000.0f, flags);
+                const Bridge::Config config{7, 8, 9, 1000.0f, flags};
+                Bridge operation(&config);
                 ASSERT_EQ(trace.events.size(), 1U);
                 ExpectEvent(trace, 0, Action::InitPwm, 7, 0.0f);
                 operation.Execute(0.8f, false);
@@ -144,8 +145,9 @@ namespace
         Pwm pwm(trace);
         digitalService = &digital;
         pwmService = &pwm;
-        Bridge operation(7, 8, 9, 1000.0f,
-            Bridge::DisabledDirection2High | Bridge::DisabledPwmHigh);
+        const Bridge::Config config{7, 8, 9, 1000.0f,
+            Bridge::DisabledDirection2High | Bridge::DisabledPwmHigh};
+        Bridge operation(&config);
         ASSERT_EQ(trace.events.size(), 1U);
         ExpectEvent(trace, 0, Action::InitPwm, 7, 0.0f);
         EXPECT_FLOAT_EQ(trace.period, 0.001f);
@@ -173,9 +175,10 @@ namespace
             Pwm pwm(trace);
             digitalService = &digital;
             pwmService = &pwm;
-            Bridge operation(7, 8, 9, 1000.0f,
+            const Bridge::Config config{7, 8, 9, 1000.0f,
                 Bridge::ZeroDirection1High | Bridge::ZeroPwmHigh
-                | Bridge::DisabledDirection2High);
+                | Bridge::DisabledDirection2High};
+            Bridge operation(&config);
             ASSERT_EQ(trace.events.size(), 1U);
             const float duty = command == 2 ? std::numeric_limits<float>::quiet_NaN() : 0.0f;
             operation.Execute(duty, command != 1);
@@ -194,7 +197,8 @@ namespace
         Pwm pwm(trace);
         digitalService = &digital;
         pwmService = &pwm;
-        Bridge operation(7, 8, 9, 1000.0f, 0);
+        const Bridge::Config config{7, 8, 9, 1000.0f, 0};
+        Bridge operation(&config);
         operation.Execute(0.5f, true);
         trace.events.clear();
         operation.Execute(-0.75f, true);
@@ -220,7 +224,8 @@ namespace
         Pwm pwm(trace);
         digitalService = &digital;
         pwmService = &pwm;
-        Bridge operation(7, 8, 9, 1000.0f, 0);
+        const Bridge::Config config{7, 8, 9, 1000.0f, 0};
+        Bridge operation(&config);
         operation.Execute(0.25f, true);
         trace.events.clear();
         operation.Execute(0.5f, true);
@@ -242,9 +247,10 @@ namespace
         Pwm pwm(trace);
         digitalService = &digital;
         pwmService = &pwm;
-        Bridge operation(7, 8, 9, 1000.0f,
+        const Bridge::Config config{7, 8, 9, 1000.0f,
             Bridge::ZeroDirection1High | Bridge::ZeroDirection2High
-            | Bridge::ZeroPwmHigh | Bridge::DisabledDirection2High);
+            | Bridge::ZeroPwmHigh | Bridge::DisabledDirection2High};
+        Bridge operation(&config);
         for (float invalid : {1.1f, -1.1f, std::numeric_limits<float>::infinity(),
                               -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
         {
@@ -275,7 +281,8 @@ namespace
         });
         digitalService = &digitalRouter;
         pwmService = &pwmRouter;
-        Bridge operation(999, 215, 216, 1000.0f, 0);
+        const Bridge::Config config{999, 215, 216, 1000.0f, 0};
+        Bridge operation(&config);
         operation.Execute(-0.5f, true);
         EXPECT_EQ(trace.directions, 2U);
         EXPECT_FLOAT_EQ(trace.duty, 0.5f);
@@ -302,7 +309,7 @@ namespace
             Bridge::Config config;
         };
         static_assert(sizeof(Image) == 24);
-        const Image image{{20032, sizeof(Image)}, {7, 8, 9, 500.0f, Bridge::ZeroPwmHigh}};
+        Image image{{20032, sizeof(Image)}, {7, 8, 9, 500.0f, 0}};
         Interpreter interpreter;
         VariableMap map;
         Root root{2};
@@ -315,10 +322,11 @@ namespace
         execute(-0.25f, true);
         EXPECT_EQ(trace.directions, 2U);
         EXPECT_FLOAT_EQ(trace.duty, 0.25f);
+        image.config.StateFlags = Bridge::ZeroPwmHigh | Bridge::DisabledDirection1High;
         execute(0.0f, true);
         ExpectState(trace, 4);
         execute(0.5f, false);
-        ExpectState(trace, 0);
+        ExpectState(trace, 1);
     }
 
 }

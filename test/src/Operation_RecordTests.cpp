@@ -32,6 +32,7 @@ namespace
 	protected:
 		Timer timer;
         inline static ITimerService *timerService;
+        using Recorder = Operation_Record<float, timerService>;
 		VariableMap variables;
         Interpreter interpreter;
         static constexpr auto entry = Bind<Source>(5);
@@ -49,7 +50,8 @@ namespace
 
 	TEST_F(Operation_RecordTests, ConfigAndSampleOnExecute)
 	{
-        Operation_Record<float, timerService> recorder(source, 0, 8);
+		const Recorder::Config config{0, 8, 0};
+		Recorder recorder(source, &config);
 		timer.Interrupt(10);
 		auto record = recorder.Execute();
 		EXPECT_EQ(1, record.Last);
@@ -66,7 +68,8 @@ namespace
 	TEST_F(Operation_RecordTests, TimerSamplesWithoutExecuteAndWrapsHistory)
 	{
 		{
-			Operation_Record<float, timerService> recorder(source, 0.010F, 3);
+			const Recorder::Config config{0.010F, 3, 0};
+			Recorder recorder(source, &config);
 			timer.Interrupt(0);
 			EXPECT_EQ(10u, timer.next);
 			timer.Interrupt(10);
@@ -89,10 +92,32 @@ namespace
 		EXPECT_EQ(0u, timer.Pending());
 	}
 
+	TEST_F(Operation_RecordTests, ReadsThePeriodFromTheBoundConfig)
+	{
+		Recorder::Config config{0.010F, 4, 0};
+		Recorder recorder(source, &config);
+		timer.Interrupt(0);
+		EXPECT_EQ(10u, timer.next);
+
+		config.Period = 0.020F;
+		timer.Interrupt(10);
+		EXPECT_EQ(30u, timer.next);
+		EXPECT_EQ(1u, Source::samples);
+
+		// A pending callback must retire when the period rounds down to zero.
+		config.Period = 0.0001F;
+		timer.Interrupt(30);
+		EXPECT_EQ(0u, timer.Pending());
+		EXPECT_EQ(1u, Source::samples);
+		EXPECT_EQ(2, recorder.Execute().Last);
+		EXPECT_EQ(2u, Source::samples);
+	}
+
 	TEST_F(Operation_RecordTests, SkipsMissedPeriodsAndKeepsPhase)
 	{
 		{
-			Operation_Record<float, timerService> recorder(source, 0.010F, 8);
+			const Recorder::Config config{0.010F, 8, 0};
+			Recorder recorder(source, &config);
 			timer.Interrupt(21);
 			EXPECT_EQ(30u, timer.next);
 			timer.Interrupt(45);
@@ -119,7 +144,8 @@ namespace
 		};
 		fillQueue();
 		{
-			Operation_Record<float, timerService> recorder(source, 0.010F, 4);
+			const Recorder::Config config{0.010F, 4, 0};
+			Recorder recorder(source, &config);
 			timer.Interrupt(0);
 			EXPECT_EQ(0u, recorder.Execute().Last);
 			timer.Interrupt(0);
@@ -138,7 +164,8 @@ namespace
 	{
 		timer.now = 0xfffffff0u;
 		{
-			Operation_Record<float, timerService> recorder(source, 0.010F, 8);
+			const Recorder::Config config{0.010F, 8, 0};
+			Recorder recorder(source, &config);
 			timer.Interrupt(0xfffffffau);
 			EXPECT_EQ(4u, timer.next);
 			timer.Interrupt(4);
@@ -147,7 +174,10 @@ namespace
 			EXPECT_TRUE(record.Frames[1].Valid);
 			EXPECT_EQ(4u, record.Frames[2].Tick);
 		}
-		{ Operation_Record<float, timerService> unused(source, 0.010F, 8); }
+		{
+			const Recorder::Config config{0.010F, 8, 0};
+			Recorder unused(source, &config);
+		}
 		timer.Interrupt(14);
 		EXPECT_EQ(0u, timer.Pending());
 	}
