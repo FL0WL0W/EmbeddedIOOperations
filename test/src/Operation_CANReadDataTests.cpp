@@ -13,7 +13,9 @@ namespace
 {
     MockCANService can;
     constexpr ICANService *canService = &can;
-    using Reader = Operation_CANReadData<canService>;
+    Interpreter interpreter;
+    constexpr Interpreter *owner = &interpreter;
+    using Reader = Operation_CANReadData<canService, owner>;
     static_assert(Binding::Configured<Reader>);
 
     class Operation_CANReadDataTests : public ::testing::Test
@@ -24,23 +26,22 @@ namespace
             inline static CANData_t last;
             void Execute(CANData_t value) { last = value; }
         };
-        using Services = EmbeddedIOOperationServices<NoService<ITimerService>, NoService<IDigitalService>,
+        using Services = EmbeddedIOOperationServices<&interpreter, NoService<ITimerService>, NoService<IDigitalService>,
             NoService<IAnalogService>, canService>;
         static constexpr auto entries = CombineOperations(IO::Operations<Services>(),
             std::array<OperationEntry, 1>{Bind<Sink>(50001)});
-        VariableMap map;
         struct
         {
             Instruction parent;
             Reader::Config config;
             Instruction nested;
-        } image{{20015, 20}, {1,0}, {50001, 8}};
-        Interpreter interpreter;
-        OperationReference operation{&interpreter, &image.parent};
+        } image{{20015, 20}, {{1,0}}, {50001, 8}};
+        Operation<&interpreter> operation{&image.parent};
+        void TearDown() override { interpreter.Clear(); }
         void SetUp() override
         {
             Root root{1};
-            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), map, &root, 1));
+            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1));
         }
     };
 
@@ -48,7 +49,7 @@ namespace
     {
         Sink::last = { 1 };
         can.Receive({2, 0}, { 2 }, 1);
-        operation.Invoke();
+        operation.Execute();
 
         ASSERT_EQ(1, Sink::last.Data[0]) << "Operation called";
     }
@@ -57,12 +58,12 @@ namespace
     {
         Sink::last = { 1 };
         can.Receive({1, 0}, { 2 }, 1);
-        operation.Invoke();
+        operation.Execute();
 
         ASSERT_EQ(2, Sink::last.Data[0]) << "Operation not called";
 
         Sink::last = { 1 };
-        operation.Invoke();
+        operation.Execute();
         ASSERT_EQ(1, Sink::last.Data[0]) << "Operation called twice";
     }
 }

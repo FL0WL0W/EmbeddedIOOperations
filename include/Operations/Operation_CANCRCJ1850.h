@@ -19,7 +19,7 @@ namespace EmbeddedIOOperations
     struct Operation_CANCRCJ1850 : OperationArchitecture::ConfiguredOperation<Operation_CANCRCJ1850Config>
     {
         // The frame is both the input and the output.
-        static constexpr size_t Slots = 1;
-        void ExecuteFrame(OperationArchitecture::Variable **variables);
+        static constexpr size_t VariableCount = 1;
+        void Execute(OperationArchitecture::Variable **variables);
     };
 }

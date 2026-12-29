@@ -19,7 +19,7 @@ namespace EmbeddedIOOperations
     // A logic-level H-bridge driver with one PWM and two direction inputs.
     // Execute inputs: signed duty [-1, 1], enable. Positive selects DIR1;
     // negative selects DIR2. Invalid duty commands use the disabled state.
-    // Construction initializes PWM at 0% duty. Direction pins are initialized
+    // Initialize sets PWM at 0% duty. Direction pins are initialized
     // to the requested state on the first Execute. The driver is responsible
     // for transistor switching/dead time.
     //
@@ -44,15 +44,13 @@ namespace EmbeddedIOOperations
             DisabledPwmHigh = 0x40
         };
 
-        static void *Create(const void *data, OperationArchitecture::OperationReference)
-        {
-            return new (std::nothrow) Operation_HBridgeWrite(static_cast<const Config *>(data));
-        }
+        explicit Operation_HBridgeWrite(const Config *config) : ConfiguredOperation(config) { }
 
-        explicit Operation_HBridgeWrite(const Config *config) : ConfiguredOperation(config)
+        void Initialize()
         {
+            const auto &config = Configuration();
             // Direction pins remain untouched until the first command is known.
-            PwmService->InitOutput(config->PwmPin, 1.0f / config->FrequencyHz, 0.0f);
+            PwmService->InitOutput(config.PwmPin, 1.0f / config.FrequencyHz, 0.0f);
         }
 
         void Execute(float signedDuty, bool enable)

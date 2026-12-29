@@ -5,7 +5,7 @@ using namespace EmbeddedIOServices;
 
 namespace EmbeddedIOOperations
 {
-	void Operation_CANPackData::ExecuteFrame(Variable **variables)
+	void Operation_CANPackData::Execute(Variable **variables)
 	{
 		const auto &config = Configuration();
 		const auto *fields = config.Fields();

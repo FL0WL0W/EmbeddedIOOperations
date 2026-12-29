@@ -13,12 +13,11 @@ namespace EmbeddedIOOperations
     };
 
     template<EmbeddedIOServices::IAnalogService *const &AnalogService>
-    struct Operation_AnalogPinRead
-        : OperationArchitecture::ConfiguredOperation<Operation_AnalogPinReadConfig>
+    struct Operation_AnalogPinRead : OperationArchitecture::ConfiguredOperation<Operation_AnalogPinReadConfig>
     {
-        static void Initialize(const void *data)
+        void Initialize()
         {
-            AnalogService->InitPin(static_cast<const Config *>(data)->Pin);
+            AnalogService->InitPin(Configuration().Pin);
         }
 
         float Execute()

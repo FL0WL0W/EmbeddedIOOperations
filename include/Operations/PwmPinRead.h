@@ -14,9 +14,9 @@ namespace EmbeddedIOOperations
     template<EmbeddedIOServices::IPwmService *const &PwmService>
     struct PwmPinRead : OperationArchitecture::ConfiguredOperation<PwmPinReadConfig>
     {
-        static void Initialize(const void *data)
+        void Initialize()
         {
-            const auto &config = *static_cast<const Config *>(data);
+            const auto &config = Configuration();
             PwmService->InitInput(config.Pin, config.MinFrequency);
         }
     };

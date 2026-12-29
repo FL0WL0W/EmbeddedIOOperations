@@ -30,15 +30,15 @@ namespace UnitTests
             digitalService = &_digitalService;
             EXPECT_CALL(_digitalService, InitPin(1, Out));
             EXPECT_CALL(_digitalService, Write(1, false));
-            Op::Initialize(&configNormalOff);
+            _operationNormalOff.Initialize();
             EXPECT_CALL(_digitalService, InitPin(2, Out));
             EXPECT_CALL(_digitalService, Write(2, true));
-            Op::Initialize(&configNormalOn);
+            _operationNormalOn.Initialize();
             EXPECT_CALL(_digitalService, InitPin(3, Out));
             EXPECT_CALL(_digitalService, Write(3, false));
-            Op::Initialize(&configNormalOffHighZ);
+            _operationNormalOffHighZ.Initialize();
             EXPECT_CALL(_digitalService, InitPin(4, In));
-            Op::Initialize(&configNormalOnHighZ);
+            _operationNormalOnHighZ.Initialize();
         }
     };
 
@@ -46,8 +46,8 @@ namespace UnitTests
     {
         constexpr auto binding = Bind<Op>(1);
         EXPECT_FALSE(binding.Persistent);
-        EXPECT_EQ(1, binding.Check(&configNormalOff, 4));
-        EXPECT_EQ(-1, binding.Check(&configNormalOff, 0));
+        EXPECT_EQ(1, binding.Validate({&configNormalOff, 4}));
+        EXPECT_EQ(-1, binding.Validate({&configNormalOff, 0}));
     }
 
     TEST_F(Operation_DigitalPinWriteTests, WhenWritingTrueForNormalOff_ThenPinWrittenTrue)

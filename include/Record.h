@@ -3,7 +3,6 @@
 #ifndef RECORD_H
 #define RECORD_H
 #include <cstdlib>
-#include <new>
 namespace EmbeddedIOOperations
 {
 	template<typename state_t>
@@ -31,7 +30,7 @@ namespace EmbeddedIOOperations
 	struct Record
 	{
 		public:
-		Record() : Record(0, 0) { }
+		Record() : Length(0), Last(0), TicksPerSecond(0), Frames(nullptr) { }
 		Record(frameindex_t length) : Record(length, 0) { }
 		Record(frameindex_t length, EmbeddedIOServices::tick_t ticksPerSecond) : TicksPerSecond(ticksPerSecond) { Initialize(length); }
 		void Initialize(frameindex_t length)
@@ -70,17 +69,5 @@ namespace EmbeddedIOOperations
         RecordBuffer &operator=(const RecordBuffer &) = delete;
         ~RecordBuffer() { free(this->Frames); }
     };
-
-    template<class Op, class... Args>
-    void *CreateRecorder(Args... args)
-    {
-        auto *op = new (std::nothrow) Op(args...);
-        if (op && !op->Valid())
-        {
-            delete op;
-            return nullptr;
-        }
-        return op;
-    }
 }
 #endif

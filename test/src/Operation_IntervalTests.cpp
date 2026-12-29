@@ -16,6 +16,7 @@ namespace
         void ScheduleCallBack(tick_t) override { ADD_FAILURE(); }
     };
     Clock timer;
+    Interpreter interpreter;
     constexpr ITimerService *timerService = &timer;
 
     struct Sink
@@ -26,7 +27,7 @@ namespace
 
     TEST(Operation_IntervalTests, WhenExecutingOperation_WrappedOperationIsOnlyExecutedOnInterval)
     {
-        using Services = EmbeddedIOOperationServices<timerService>;
+        using Services = EmbeddedIOOperationServices<&interpreter, timerService>;
         static constexpr auto entries = CombineOperations(IO::Operations<Services>(),
             std::array<OperationEntry, 1>{Bind<Sink>(50001)});
         struct
@@ -35,15 +36,13 @@ namespace
             Operation_IntervalConfig config;
             Instruction nested;
         } image{{20014, 20}, {0.5f}, {50001, 8}};
-        VariableMap map;
-        Interpreter interpreter;
         Root root{1};
-        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), map, &root, 1));
-        OperationReference operation{&interpreter, root.Address};
+        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1));
+        Operation<&interpreter> operation{root.Address};
         auto check = [&](tick_t tick, uint8_t value, uint8_t expected) {
             timer.now = tick;
             timer.reads = 0;
-            operation.Send(value);
+            operation.Execute(value);
             EXPECT_EQ(1u, timer.reads);
             EXPECT_EQ(expected, Sink::last);
         };
@@ -57,5 +56,6 @@ namespace
         image.config.Period = 0.2f;
         check(11, 8, 7);
         check(12, 9, 9);
+        interpreter.Clear();
     }
 }

@@ -12,14 +12,22 @@ namespace EmbeddedIOOperations
         float Period;
         uint16_t Length;
         uint16_t Reserved;
+
+        bool Valid() const { return Length && Period >= 0; }
+
+        template<const OperationArchitecture::Interpreter *Owner>
+        OperationArchitecture::Operation<Owner> SampleOperation() const
+        {
+            return {reinterpret_cast<const OperationArchitecture::Instruction *>(this + 1)};
+        }
     };
 
-    template<typename state_t, EmbeddedIOServices::ITimerService *const &TimerService>
+    template<typename state_t, EmbeddedIOServices::ITimerService *const &TimerService,
+             OperationArchitecture::Interpreter *const &Interpreter>
     class Operation_Record
         : public OperationArchitecture::ConfiguredOperation<Operation_RecordConfig>
     {
     protected:
-        OperationArchitecture::OperationReference _sampleOperation;
         RecordBuffer<state_t> _record;
 
         // The timer owns each one-shot callback. An outstanding callback can
@@ -69,28 +77,24 @@ namespace EmbeddedIOOperations
         }
 
     public:
-        static constexpr int ChildSlots = 1;
+        static constexpr int ChildVariableCount = 1;
 
-        static int Check(const void *data, size_t)
+        bool Valid() const
         {
-            const auto &config = *static_cast<const Config *>(data);
-            const float ticks = config.Period * TimerService->GetTicksPerSecond();
-            return config.Length && config.Period >= 0 && ticks < 4294967296.0f ? 1 : -1;
+            return Configuration().Valid() &&
+                   Configuration().Period * TimerService->GetTicksPerSecond() < 4294967296.0f;
         }
 
-        static void *Create(const void *data, OperationArchitecture::OperationReference child)
-        {
-            return CreateRecorder<Operation_Record>(child, static_cast<const Config *>(data));
-        }
+        explicit Operation_Record(const Config *config) : ConfiguredOperation(config) { }
 
-        Operation_Record(OperationArchitecture::OperationReference sampleOperation, const Config *config) :
-            ConfiguredOperation(config),
-            _sampleOperation(sampleOperation),
-            _record(config->Length, TimerService->GetTicksPerSecond())
+        bool Initialize()
         {
+            _record.TicksPerSecond = TimerService->GetTicksPerSecond();
+            _record.Initialize(Configuration().Length);
+            if (!_record.Frames) return false;
             const auto period = PeriodTicks();
-            if (period && _record.Length && _record.Frames)
-                StartSampling(period);
+            if (period) StartSampling(period);
+            return true;
         }
 
         ~Operation_Record()
@@ -98,8 +102,6 @@ namespace EmbeddedIOOperations
             if (_sampling)
                 _sampling->target = nullptr;
         }
-
-        bool Valid() const { return _record.Frames != nullptr; }
 
         Record<state_t> Execute()
         {
@@ -130,7 +132,7 @@ namespace EmbeddedIOOperations
         void Sample()
         {
             const frameindex_t last = (_record.Last + 1) % _record.Length;
-            _record.Frames[last].State = _sampleOperation.Read<state_t>();
+            _record.Frames[last].State = Configuration().template SampleOperation<Interpreter>().template Execute<state_t>();
             _record.Frames[last].Tick = TimerService->GetTick();
             _record.Frames[last].Valid = true;
             std::atomic_signal_fence(std::memory_order_release);
@@ -138,6 +140,7 @@ namespace EmbeddedIOOperations
         }
     };
 
-    template<EmbeddedIOServices::ITimerService *const &TimerService>
-    using Operation_RecordFloat = Operation_Record<float, TimerService>;
+    template<EmbeddedIOServices::ITimerService *const &TimerService,
+             OperationArchitecture::Interpreter *const &Interpreter>
+    using Operation_RecordFloat = Operation_Record<float, TimerService, Interpreter>;
 }

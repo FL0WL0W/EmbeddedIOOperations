@@ -2,6 +2,7 @@
 #include "gtest/gtest.h"
 #include "MockPwmService.h"
 #include "Operations/EmbeddedIOOperationRegistry.h"
+#include "Operations/Operation_Package.h"
 #include <cstddef>
 #include <limits>
 #include <type_traits>
@@ -19,21 +20,23 @@ namespace
     template<class Op>
     void ReadPackage(Variable &first, Variable &second)
     {
-        static constexpr auto entry = Bind<Op>(50001);
+        static VariableMap map;
+        static Interpreter interpreter;
+        static constexpr auto entries = MakeOperations(
+            Bind<Operation_Package<&map, &interpreter>>(10000), Bind<Op>(50001));
         struct
         {
             Instruction package;
             Instruction capture;
             typename Op::Config config;
             uint32_t ids[2];
-        } image{{Interpreter::Package, 28}, {entry.Id, 12}, {7, 2}, {0, 0}};
-        VariableMap map;
-        Interpreter interpreter;
+        } image{{10000, 28}, {50001, 12}, {7, 2}, {0, 0}};
         Root root{2};
-        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), &entry, 1, map, &root, 1));
-        Variable *args[] = {&first, &second};
-        OperationReference{&interpreter, root.Address}.Invoke(args);
+        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1));
+        const Operation<&interpreter> capture{root.Address};
+        std::tie(first, second) = capture.template Execute<float, float>();
         EXPECT_EQ(0u, interpreter.InstanceCount());
+        interpreter.Clear();
     }
 
     template<class Write>
@@ -46,8 +49,8 @@ namespace
         };
         const Payload payload{config, 0x12345678};
         const auto entry = Bind<Write>(1);
-        EXPECT_EQ(entry.Check(&payload.config, offsetof(Payload, nextId)), int(Binding::Method<Write>::Slots));
-        EXPECT_EQ(entry.Check(&payload.config, sizeof(payload)), -1);
+        EXPECT_EQ(entry.Validate({&payload.config, offsetof(Payload, nextId)}), int(Binding::Method<Write>::VariableCount));
+        EXPECT_EQ(entry.Validate({&payload.config, sizeof(payload)}), -1);
     }
 
     class PwmMock : public MockPwmService
@@ -248,8 +251,8 @@ namespace
         using Capture = Operation_PwmPinReadFrequencyAndPulseWidth<pwmService>;
         const Capture::Config config{7, 2};
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
-        Capture::Initialize(&config);
         Instance<Capture> operation(&config);
+        operation.Initialize();
         EXPECT_CALL(pwm, ReadFrequencyAndPulseWidth(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(1000.0f), SetArgReferee<2>(0.00025f)));
         const auto values = operation.Execute();
@@ -278,8 +281,8 @@ namespace
         using Capture = Operation_PwmPinReadFrequencyAndDutyCycle<pwmService>;
         const Capture::Config config{7, 2};
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
-        Capture::Initialize(&config);
         Instance<Capture> operation(&config);
+        operation.Initialize();
         EXPECT_CALL(pwm, ReadFrequencyAndDuty(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(1000.0f), SetArgReferee<2>(0.25f)));
         const auto values = operation.Execute();
@@ -364,8 +367,8 @@ namespace
         pwmService = &pwm;
         using Capture = Operation_PwmPinReadPeriod<pwmService>;
         const Capture::Config config{7, 2};
-        Capture::Initialize(&config);
         Instance<Capture> operation(&config);
+        operation.Initialize();
         const float period = std::numeric_limits<float>::denorm_min();
         EXPECT_CALL(pwm, ReadPeriodAndPulseWidth(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(0.0f)));
@@ -391,7 +394,8 @@ namespace
 
     TEST(PwmOperationsTests, RegistryPreservesOperationIds)
     {
-        using Services = EmbeddedIOOperationServices<NoService<ITimerService>, NoService<IDigitalService>,
+        static Interpreter interpreter;
+        using Services = EmbeddedIOOperationServices<&interpreter, NoService<ITimerService>, NoService<IDigitalService>,
             NoService<IAnalogService>, NoService<ICANService>, pwmOutput>;
         constexpr auto entries = IO::Operations<Services>();
         auto check = [&](uint32_t id, auto config) {
@@ -404,11 +408,10 @@ namespace
             constexpr bool capture = std::is_same_v<decltype(config), PwmPinReadConfig>;
             registryPwm.inputs = 0;
             Root root{2};
-            VariableMap variables;
-            Interpreter interpreter;
-            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), variables, &root, 1)) << id;
+            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1)) << id;
             EXPECT_EQ(capture ? 1u : 0u, registryPwm.inputs) << id;
             EXPECT_EQ(capture ? 0u : 1u, interpreter.InstanceCount()) << id;
+            interpreter.Clear();
         };
 
         const PwmPinReadConfig input{7, 2};

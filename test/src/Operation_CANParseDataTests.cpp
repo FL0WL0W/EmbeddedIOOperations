@@ -43,8 +43,9 @@ namespace UnitTests
 	TEST_F(Operation_CANParseDataTests, ConfigsAreCorrect)
 	{
 		ASSERT_EQ(&_image.fields[0], _image.config.Fields());
-		ASSERT_EQ(16, Operation_CANParseData::Check(&_image.config, sizeof(_image)));
-		ASSERT_EQ(-1, Operation_CANParseData::Check(&_image.config, sizeof(_image) - sizeof(_image.fields[0])));
+		ASSERT_TRUE(_operation.Valid(sizeof(_image)));
+		ASSERT_EQ(16u, _operation.VariableCount());
+		ASSERT_FALSE(_operation.Valid(sizeof(_image) - sizeof(_image.fields[0])));
 	}
 
 	TEST_F(Operation_CANParseDataTests, ExecutingOperationParsesCANDataCorrectly)
@@ -64,7 +65,7 @@ namespace UnitTests
 		Variable *variablePtrs[arrayLength];
 		for(uint8_t i = 0; i < arrayLength; i++) variablePtrs[i] = &variables[i];
 		variables[15] = data;
-		_operation.ExecuteFrame(variablePtrs);
+		_operation.Execute(variablePtrs);
 
 		ASSERT_FLOAT_EQ(float(variables[0]), 1);
 		ASSERT_EQ(bool(variables[1]), true);

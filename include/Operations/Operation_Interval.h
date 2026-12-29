@@ -8,38 +8,38 @@ namespace EmbeddedIOOperations
     struct Operation_IntervalConfig
     {
         float Period;
+
+        bool Valid() const { return Period >= 0; }
+
+        template<const OperationArchitecture::Interpreter *Owner>
+        OperationArchitecture::Operation<Owner> Operation() const
+        {
+            return {reinterpret_cast<const OperationArchitecture::Instruction *>(this + 1)};
+        }
     };
 
-    template<EmbeddedIOServices::ITimerService *const &TimerService>
+    template<EmbeddedIOServices::ITimerService *const &TimerService,
+             OperationArchitecture::Interpreter *const &Interpreter>
     class Operation_Interval
         : public OperationArchitecture::ConfiguredOperation<Operation_IntervalConfig>
     {
     protected:
-        OperationArchitecture::OperationReference _operation;
         EmbeddedIOServices::tick_t _startTick = 0;
 
     public:
-        static constexpr size_t Slots = 0;
+        static constexpr int ChildVariableCount = OperationArchitecture::OperationEntry::Forward;
 
-        static constexpr int ChildSlots = OperationArchitecture::OperationEntry::Forward;
-
-        static int Check(const void *data, size_t)
+        bool Valid() const
         {
-            const float ticks = static_cast<const Config *>(data)->Period * TimerService->GetTicksPerSecond();
-            return ticks >= 0 && ticks < 4294967296.0f ? 0 : -1;
+            return Configuration().Valid() &&
+                   Configuration().Period * TimerService->GetTicksPerSecond() < 4294967296.0f;
         }
 
-        static void *Create(const void *data, OperationArchitecture::OperationReference child)
-        {
-            return new (std::nothrow) Operation_Interval(child, static_cast<const Config *>(data));
-        }
-
-        Operation_Interval(OperationArchitecture::OperationReference operation, const Config *config) :
-            ConfiguredOperation(config),
-            _operation(operation)
+        explicit Operation_Interval(const Config *config) :
+            ConfiguredOperation(config)
         { }
 
-        void ExecuteFrame(OperationArchitecture::Variable **variables)
+        void Execute(OperationArchitecture::Variable **variables)
         {
             const auto intervalTicks = static_cast<EmbeddedIOServices::tick_t>(
                 Configuration().Period * TimerService->GetTicksPerSecond());
@@ -57,7 +57,7 @@ namespace EmbeddedIOOperations
                 _startTick += intervalTicks;
             }
 
-            _operation.Invoke(variables);
+            Configuration().template Operation<Interpreter>().Execute(variables);
         }
     };
 }

@@ -13,6 +13,8 @@ namespace EmbeddedIOOperations
         uint8_t Reserved;
         uint16_t Length;
         uint16_t Padding;
+
+        bool Valid() const { return Length != 0; }
     };
 
     template<EmbeddedIOServices::IDigitalService *const &DigitalService,
@@ -24,22 +26,15 @@ namespace EmbeddedIOOperations
         RecordBuffer<bool> _record;
 
     public:
-        static int Check(const void *data, size_t)
-        {
-            return static_cast<const Config *>(data)->Length ? 1 : -1;
-        }
+        explicit Operation_DigitalPinInterruptRecord(const Config *config) : ConfiguredOperation(config) { }
 
-        static void *Create(const void *data, OperationArchitecture::OperationReference)
+        bool Initialize()
         {
-            return CreateRecorder<Operation_DigitalPinInterruptRecord>(static_cast<const Config *>(data));
-        }
-
-        explicit Operation_DigitalPinInterruptRecord(const Config *config) :
-            ConfiguredOperation(config),
-            _record(config->Length, TimerService->GetTicksPerSecond())
-        {
-            if (_record.Frames && _record.Length)
-                DigitalService->AttachInterrupt(config->Pin, [this]() { this->Sample(); });
+            _record.TicksPerSecond = TimerService->GetTicksPerSecond();
+            _record.Initialize(Configuration().Length);
+            if (!_record.Frames) return false;
+            DigitalService->AttachInterrupt(Configuration().Pin, [this]() { this->Sample(); });
+            return true;
         }
 
         ~Operation_DigitalPinInterruptRecord()
@@ -79,7 +74,5 @@ namespace EmbeddedIOOperations
             _record.Frames[last].Valid = true;
             _record.Last = last;
         }
-
-        bool Valid() const { return _record.Frames != nullptr; }
     };
 }

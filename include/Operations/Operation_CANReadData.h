@@ -2,42 +2,50 @@
 
 #include <cstring>
 #include "Operations/Binding.h"
-#include <new>
 #include "ICANService.h"
 
 namespace EmbeddedIOOperations
 {
-    template<EmbeddedIOServices::ICANService *const &CANService>
+    struct Operation_CANReadDataConfig
+    {
+        EmbeddedIOServices::CANIdentifier_t Identifier;
+
+        template<const OperationArchitecture::Interpreter *Owner>
+        OperationArchitecture::Operation<Owner> OnReceive() const
+        {
+            return {reinterpret_cast<const OperationArchitecture::Instruction *>(this + 1)};
+        }
+    };
+
+    template<EmbeddedIOServices::ICANService *const &CANService,
+             OperationArchitecture::Interpreter *const &Interpreter>
     class Operation_CANReadData
-        : public OperationArchitecture::ConfiguredOperation<EmbeddedIOServices::CANIdentifier_t>
+        : public OperationArchitecture::ConfiguredOperation<Operation_CANReadDataConfig>
     {
     protected:
-        OperationArchitecture::OperationReference _operation;
-        const EmbeddedIOServices::can_receive_callback_id_t _canReceiveCallbackId;
+        EmbeddedIOServices::can_receive_callback_id_t _canReceiveCallbackId = 0;
         EmbeddedIOServices::CANData_t _data{};
+        bool _registered = false;
         bool _received = false;
         volatile bool _dataChanged = false;
 
     public:
-        static constexpr int ChildSlots = 1;
+        static constexpr int ChildVariableCount = 1;
 
-        static void *Create(const void *data, OperationArchitecture::OperationReference child)
+        explicit Operation_CANReadData(const Config *config) : ConfiguredOperation(config) { }
+
+        void Initialize()
         {
-            return new (std::nothrow) Operation_CANReadData(child, static_cast<const Config *>(data));
-        }
-
-        Operation_CANReadData(OperationArchitecture::OperationReference operation, const Config *config) :
-            ConfiguredOperation(config),
-            _operation(operation),
-            _canReceiveCallbackId(CANService->RegisterReceiveCallBack(Configuration(),
+            _canReceiveCallbackId = CANService->RegisterReceiveCallBack(Configuration().Identifier,
                 [this](EmbeddedIOServices::can_send_callback_t, const EmbeddedIOServices::CANData_t data, uint8_t) {
                     Sample(data);
-                }))
-        { }
+                });
+            _registered = true;
+        }
 
         ~Operation_CANReadData()
         {
-            CANService->UnRegisterReceiveCallBack(_canReceiveCallbackId);
+            if (_registered) CANService->UnRegisterReceiveCallBack(_canReceiveCallbackId);
         }
 
         void Execute()
@@ -55,7 +63,7 @@ namespace EmbeddedIOOperations
             }
 
             //we have our data, feed it to our operation
-            _operation.Send(data);
+            Configuration().template OnReceive<Interpreter>().Execute(data);
         }
 
         void Sample(const EmbeddedIOServices::CANData_t data)

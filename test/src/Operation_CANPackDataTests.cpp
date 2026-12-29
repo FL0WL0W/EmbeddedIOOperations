@@ -43,8 +43,9 @@ namespace UnitTests
 	TEST_F(Operation_CANPackDataTests, ConfigsAreCorrect)
 	{
 		ASSERT_EQ(&_image.fields[0], _image.config.Fields());
-		ASSERT_EQ(16, Operation_CANPackData::Check(&_image.config, sizeof(_image)));
-		ASSERT_EQ(-1, Operation_CANPackData::Check(&_image.config, sizeof(_image) - sizeof(_image.fields[0])));
+		ASSERT_TRUE(_operation.Valid(sizeof(_image)));
+		ASSERT_EQ(16u, _operation.VariableCount());
+		ASSERT_FALSE(_operation.Valid(sizeof(_image) - sizeof(_image.fields[0])));
 	}
 
 	TEST_F(Operation_CANPackDataTests, ExecutingOperationPacksCANDataCorrectly)
@@ -52,7 +53,7 @@ namespace UnitTests
 		Variable values[] = {Variable{}, 1, true, -702.5f, true, false, true, -566.0f, 33.4f, false, 17, 26.7f, false, false, false, true};
 		Variable *args[16];
 		for (size_t i = 0; i < 16; ++i) args[i] = &values[i];
-		_operation.ExecuteFrame(args);
+		_operation.Execute(args);
 		CANData_t data = values[0];
 		ASSERT_EQ(data.Data[0], 0x31);
 		ASSERT_EQ(data.Data[1], 0x23);

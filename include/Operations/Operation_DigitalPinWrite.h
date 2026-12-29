@@ -16,9 +16,9 @@ namespace EmbeddedIOOperations
     struct Operation_DigitalPinWrite
         : OperationArchitecture::ConfiguredOperation<Operation_DigitalPinWriteConfig>
     {
-        static void Initialize(const void *data)
+        void Initialize()
         {
-            const auto &pin = *static_cast<const Config *>(data);
+            const auto &pin = Configuration();
             const bool normalOn = pin.Flags & 1;
             const bool highZ = pin.Flags & 2;
             if (highZ && normalOn)

@@ -23,7 +23,7 @@ namespace UnitTests
         {
             pwmService = &_pwmService;
             EXPECT_CALL(_pwmService, InitInput(1, 2));
-            Op::Initialize(&config);
+            _operation.Initialize();
         }
     };
 
@@ -31,8 +31,8 @@ namespace UnitTests
     {
         constexpr auto binding = Bind<Op>(1);
         EXPECT_FALSE(binding.Persistent);
-        EXPECT_EQ(1, binding.Check(&config, 4));
-        EXPECT_EQ(-1, binding.Check(&config, 0));
+        EXPECT_EQ(1, binding.Validate({&config, 4}));
+        EXPECT_EQ(-1, binding.Validate({&config, 0}));
     }
 
     TEST_F(Operation_FrequencyPinReadTests, WhenGettingValue_ThenCorrectValueIsReturned)

@@ -25,9 +25,9 @@ namespace UnitTests
         {
             digitalService = &_digitalService;
             EXPECT_CALL(_digitalService, InitPin(1, In));
-            Op::Initialize(&configUninverted);
+            _operationUninverted.Initialize();
             EXPECT_CALL(_digitalService, InitPin(2, In));
-            Op::Initialize(&configInverted);
+            _operationInverted.Initialize();
         }
     };
 
@@ -35,8 +35,8 @@ namespace UnitTests
     {
         constexpr auto binding = Bind<Op>(1);
         EXPECT_FALSE(binding.Persistent);
-        EXPECT_EQ(1, binding.Check(&configUninverted, 4));
-        EXPECT_EQ(-1, binding.Check(&configUninverted, 0));
+        EXPECT_EQ(1, binding.Validate({&configUninverted, 4}));
+        EXPECT_EQ(-1, binding.Validate({&configUninverted, 0}));
     }
 
     TEST_F(Operation_DigitalPinReadTests, WhenGettingHighForUninverted_ThenTrueIsReturned)

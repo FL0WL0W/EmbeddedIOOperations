@@ -22,7 +22,7 @@ namespace EmbeddedIOOperations
 
 	static constexpr auto crcJ1850Table = makeCRCJ1850Table();
 
-	void Operation_CANCRCJ1850::ExecuteFrame(Variable **variables)
+	void Operation_CANCRCJ1850::Execute(Variable **variables)
 	{
 		const auto &config = Configuration();
 		CANData_t data = *variables[0];

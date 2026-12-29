@@ -16,9 +16,9 @@ namespace EmbeddedIOOperations
     struct Operation_DigitalPinRead
         : OperationArchitecture::ConfiguredOperation<Operation_DigitalPinReadConfig>
     {
-        static void Initialize(const void *data)
+        void Initialize()
         {
-            DigitalService->InitPin(static_cast<const Config *>(data)->Pin, EmbeddedIOServices::In);
+            DigitalService->InitPin(Configuration().Pin, EmbeddedIOServices::In);
         }
 
         bool Execute()

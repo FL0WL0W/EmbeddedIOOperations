@@ -30,6 +30,8 @@ namespace UnitTests
 			EXPECT_CALL(_digitalService, AttachInterrupt(1, _)).WillOnce(SaveArg<1>(&_callBack));
 			EXPECT_CALL(_digitalService, DetachInterrupt(1));
 			_operation = std::make_unique<Recorder>(&_config);
+			ASSERT_TRUE(_operation->Valid());
+			ASSERT_TRUE(_operation->Initialize());
 		}
 	};
 
