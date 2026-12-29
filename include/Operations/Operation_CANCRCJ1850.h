@@ -1,22 +1,25 @@
-#include "Operations/Operation.h"
-#include "Operations/OperationFactory.h"
-#include "ICANService.h"
+#pragma once
 
-#ifndef OPERATION_CANCRCJ1850_H
-#define OPERATION_CANCRCJ1850_H
+#include "Operations/Binding.h"
+
 namespace EmbeddedIOOperations
 {
-	class Operation_CANCRCJ1850 : public OperationArchitecture::AbstractOperation
-	{
-	protected:
-		const uint8_t _start;
-		const uint8_t _length;
-		const uint8_t _offset;
-	public:		
-        Operation_CANCRCJ1850(const uint8_t start, const uint8_t length, const uint8_t offset);
-		void AbstractExecute(OperationArchitecture::Variable **variables);
+    struct Operation_CANCRCJ1850Config
+    {
+        uint8_t Start;
+        uint8_t Length;
+        uint8_t Offset;
 
-		static AbstractOperation *Create(const void *config, size_t  &sizeOut);
-	};
+        bool Valid(size_t bytes) const
+        {
+            return bytes == 4 && Offset <= 56 && Start + ((Length + 7) & ~7) <= 64;
+        }
+    };
+
+    struct Operation_CANCRCJ1850 : OperationArchitecture::ConfiguredOperation<Operation_CANCRCJ1850Config>
+    {
+        // The frame is both the input and the output.
+        static constexpr size_t Slots = 1;
+        void ExecuteFrame(OperationArchitecture::Variable **variables);
+    };
 }
-#endif

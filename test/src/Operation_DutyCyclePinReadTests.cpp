@@ -2,7 +2,7 @@
 #include "gtest/gtest.h"
 #include "Operations/Operation_DutyCyclePinRead.h"
 #include "MockPwmService.h"
-#include "Config.h"
+
 using namespace testing;
 using namespace EmbeddedIOServices;
 using namespace OperationArchitecture;
@@ -10,57 +10,47 @@ using namespace EmbeddedIOOperations;
 
 namespace UnitTests
 {
-	class Operation_DutyCyclePinReadTests : public Test
-	{
-		protected:
-		MockPwmService _pwmService;
-		ServiceRegistry _serviceRegistry;
-		AbstractOperation *_operation;
-        size_t _size = 0;
-        size_t _buildSize = 0;
-        size_t _expectedSize = 0;
+    class Operation_DutyCyclePinReadTests : public Test
+    {
+    protected:
+        MockPwmService _pwmService;
+        inline static IPwmService *pwmService;
+        using Op = Operation_DutyCyclePinRead<pwmService>;
+        const Op::Config config{1, 2};
+        Instance<Op> _operation{&config};
 
-		Operation_DutyCyclePinReadTests() 
-		{
-			_serviceRegistry.Register<IPwmService>(&_pwmService);
+        void SetUp() override
+        {
+            pwmService = &_pwmService;
+            EXPECT_CALL(_pwmService, InitInput(1, 2));
+            Op::Initialize(&config);
+        }
+    };
 
-			_expectedSize = sizeof(uint16_t);
-			Config::AlignAndAddSize<uint16_t>(_expectedSize);
-			void *config = malloc(_expectedSize);
-			void *buildConfig = config;
+    TEST_F(Operation_DutyCyclePinReadTests, ConfigsAreCorrect)
+    {
+        constexpr auto binding = Bind<Op>(1);
+        EXPECT_FALSE(binding.Persistent);
+        EXPECT_EQ(1, binding.Check(&config, 4));
+        EXPECT_EQ(-1, binding.Check(&config, 0));
+    }
 
-			//pin 3
-			Config::AssignAndOffset<uint16_t>(buildConfig, _buildSize, 1);
-			//minFrequency 2
-			Config::AssignAndOffset<uint16_t>(buildConfig, _buildSize, 2);
+    TEST_F(Operation_DutyCyclePinReadTests, WhenGettingValue_ThenCorrectValueIsReturned)
+    {
+        float period = 0.1f, pulseWidth = 0.05f;
+        EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
+        ASSERT_NEAR(0.5f, _operation.Execute(), 0.001f);
 
-			EXPECT_CALL(_pwmService, InitInput(1, 2)).Times(1);
-			_operation = Operation_DutyCyclePinRead::Create(config, _size, &_serviceRegistry);
-		}
-	};
+        period = 0.025f; pulseWidth = 0.004f;
+        EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
+        ASSERT_NEAR(0.16f, _operation.Execute(), 0.001f);
 
-	TEST_F(Operation_DutyCyclePinReadTests, ConfigsAreCorrect)
-	{
-		ASSERT_EQ(_expectedSize, _buildSize);
-		ASSERT_EQ(_expectedSize, _size);
-	}
+        period = 0.05f; pulseWidth = 0.04f;
+        EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
+        ASSERT_NEAR(0.8f, _operation.Execute(), 0.001f);
 
-	TEST_F(Operation_DutyCyclePinReadTests, WhenGettingValue_ThenCorrectValueIsReturned)
-	{
-		float period = 0.1f, pulseWidth = 0.05f;
-		EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
-		ASSERT_NEAR(0.5f, _operation->Execute<float>(), 0.001f);
-
-		period = 0.025f; pulseWidth = 0.004f;
-		EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
-		ASSERT_NEAR(0.16f, _operation->Execute<float>(), 0.001f);
-
-		period = 0.05f; pulseWidth = 0.04f;
-		EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
-		ASSERT_NEAR(0.8f, _operation->Execute<float>(), 0.001f);
-
-		period = 0.05333333333333f; pulseWidth = 0.04f;
-		EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
-		ASSERT_NEAR(0.75f, _operation->Execute<float>(), 0.001f);
-	}
+        period = 0.05333333333333f; pulseWidth = 0.04f;
+        EXPECT_CALL(_pwmService, ReadPeriodAndPulseWidth(1, _, _)).Times(1).WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(pulseWidth)));
+        ASSERT_NEAR(0.75f, _operation.Execute(), 0.001f);
+    }
 }

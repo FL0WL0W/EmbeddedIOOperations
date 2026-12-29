@@ -1,10 +1,8 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "MockCANService.h"
 #include "Operations/Operation_CANWriteData.h"
-#include "Operations/MockOperation.h"
-#include "Config.h"
-#include <tuple>
+#include "MockCANService.h"
+
 using namespace testing;
 using namespace EmbeddedIOServices;
 using namespace OperationArchitecture;
@@ -12,44 +10,37 @@ using namespace EmbeddedIOOperations;
 
 namespace UnitTests
 {
-	class Operation_CANWriteDataTests : public ::testing::Test 
-	{
-		protected:
-		MockCANService _canService;
-		ServiceRegistry _serviceRegistry;
-		AbstractOperation *_operation;
-        size_t _expectedSize = 0;
-        size_t _buildSize = 0;
-        size_t _size = 0;
+    class Operation_CANWriteDataTests : public Test
+    {
+    protected:
+        MockCANService _canService;
+        inline static ICANService *canService;
+        using Op = Operation_CANWriteData<canService>;
+        const CANIdentifier_t config{1, 0};
+        Instance<Op> _operation{&config};
 
-		Operation_CANWriteDataTests()
-		{
-			_serviceRegistry.Register<ICANService>(&_canService);
+        void SetUp() override
+        {
+            canService = &_canService;
+        }
+    };
 
-			_expectedSize = sizeof(uint32_t); // can identifier
-			void *config = malloc(_expectedSize);
-			void *buildConfig = config;
+    TEST_F(Operation_CANWriteDataTests, ConfigsAreCorrect)
+    {
+        constexpr auto binding = Bind<Op>(1);
+        EXPECT_FALSE(binding.Persistent);
+        EXPECT_EQ(1, binding.Check(&config, 4));
+        EXPECT_EQ(-1, binding.Check(&config, 0));
+    }
 
-			//can identifier
-			Config::AssignAndOffset<uint32_t>(buildConfig, _buildSize, 1);
+    TEST_F(Operation_CANWriteDataTests, ExecutingOperationSendsDataToCANService)
+    {
+        CANData_t data;
+        EXPECT_CALL(_canService, Send(CANIdentifier_t({1, 0}), _, 8, nullptr))
+            .Times(1)
+            .WillOnce(SaveArg<1>(&data));
 
-			_operation = Operation_CANWriteData::Create(config, _size, &_serviceRegistry);
-		}
-	};
-
-	TEST_F(Operation_CANWriteDataTests, ConfigsAreCorrect)
-	{
-		ASSERT_EQ(_expectedSize, _buildSize);
-		ASSERT_EQ(_expectedSize, _size);
-	}
-
-	TEST_F(Operation_CANWriteDataTests, ExecutingOperationSendsDataToCANService)
-	{
-		CANData_t data;
-		EXPECT_CALL(_canService, Send(CANIdentifier_t({1, 0}), _, 8, nullptr))
-			.Times(1)
-			.WillOnce(SaveArg<1>(&data));
-
-		_operation->Execute(CANData_t({0, 1, 2, 3, 4, 5, 6, 7}));
-	}
+        _operation.Execute(CANData_t({0, 1, 2, 3, 4, 5, 6, 7}));
+        for (uint8_t i = 0; i < 8; ++i) EXPECT_EQ(i, data.Data[i]);
+    }
 }

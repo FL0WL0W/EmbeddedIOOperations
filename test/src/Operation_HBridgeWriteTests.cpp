@@ -1,9 +1,8 @@
 #include "gtest/gtest.h"
 #include "Operations/Operation_HBridgeWrite.h"
-#include "Operations/EmbeddedIOOperationFactoryRegister.h"
+#include "Operations/EmbeddedIOOperationRegistry.h"
 #include "DigitalServiceRouter.h"
 #include "PwmServiceRouter.h"
-#include "Config.h"
 #include <limits>
 #include <memory>
 #include <vector>
@@ -15,7 +14,12 @@ using namespace OperationArchitecture;
 namespace
 {
     enum class Action { InitPwm, InitDigital, WriteDigital, WriteDuty, WriteWaveform };
-    struct Event { Action action; uint16_t pin; float value; };
+    struct Event
+    {
+        Action action;
+        uint16_t pin;
+        float value;
+    };
     struct Trace
     {
         std::vector<Event> events;
@@ -81,6 +85,10 @@ namespace
         }
     };
 
+    IDigitalService *digitalService;
+    IPwmService *pwmService;
+    using Bridge = Operation_HBridgeWrite<digitalService, pwmService>;
+
     void ExpectState(const Trace& trace, uint8_t state)
     {
         EXPECT_EQ(trace.directions, state & 0x03U);
@@ -107,7 +115,9 @@ namespace
                 Pwm pwm(trace);
                 // Reserved bits do not alter either three-bit state.
                 const uint8_t flags = zero | (disabled << 4) | 0x88U;
-                Operation_HBridgeWrite operation(&digital, &pwm, 7, 8, 9, 1000.0f, flags);
+                digitalService = &digital;
+                pwmService = &pwm;
+                Bridge operation(7, 8, 9, 1000.0f, flags);
                 ASSERT_EQ(trace.events.size(), 1U);
                 ExpectEvent(trace, 0, Action::InitPwm, 7, 0.0f);
                 operation.Execute(0.8f, false);
@@ -132,8 +142,10 @@ namespace
         Trace trace;
         Digital digital(trace);
         Pwm pwm(trace);
-        Operation_HBridgeWrite operation(&digital, &pwm, 7, 8, 9, 1000.0f,
-            Operation_HBridgeWrite::DisabledDirection2High | Operation_HBridgeWrite::DisabledPwmHigh);
+        digitalService = &digital;
+        pwmService = &pwm;
+        Bridge operation(7, 8, 9, 1000.0f,
+            Bridge::DisabledDirection2High | Bridge::DisabledPwmHigh);
         ASSERT_EQ(trace.events.size(), 1U);
         ExpectEvent(trace, 0, Action::InitPwm, 7, 0.0f);
         EXPECT_FLOAT_EQ(trace.period, 0.001f);
@@ -159,9 +171,11 @@ namespace
             Trace trace;
             Digital digital(trace);
             Pwm pwm(trace);
-            Operation_HBridgeWrite operation(&digital, &pwm, 7, 8, 9, 1000.0f,
-                Operation_HBridgeWrite::ZeroDirection1High | Operation_HBridgeWrite::ZeroPwmHigh
-                | Operation_HBridgeWrite::DisabledDirection2High);
+            digitalService = &digital;
+            pwmService = &pwm;
+            Bridge operation(7, 8, 9, 1000.0f,
+                Bridge::ZeroDirection1High | Bridge::ZeroPwmHigh
+                | Bridge::DisabledDirection2High);
             ASSERT_EQ(trace.events.size(), 1U);
             const float duty = command == 2 ? std::numeric_limits<float>::quiet_NaN() : 0.0f;
             operation.Execute(duty, command != 1);
@@ -178,7 +192,9 @@ namespace
         Trace trace;
         Digital digital(trace);
         Pwm pwm(trace);
-        Operation_HBridgeWrite operation(&digital, &pwm, 7, 8, 9, 1000.0f, 0);
+        digitalService = &digital;
+        pwmService = &pwm;
+        Bridge operation(7, 8, 9, 1000.0f, 0);
         operation.Execute(0.5f, true);
         trace.events.clear();
         operation.Execute(-0.75f, true);
@@ -202,7 +218,9 @@ namespace
         Trace trace;
         Digital digital(trace);
         Pwm pwm(trace);
-        Operation_HBridgeWrite operation(&digital, &pwm, 7, 8, 9, 1000.0f, 0);
+        digitalService = &digital;
+        pwmService = &pwm;
+        Bridge operation(7, 8, 9, 1000.0f, 0);
         operation.Execute(0.25f, true);
         trace.events.clear();
         operation.Execute(0.5f, true);
@@ -222,9 +240,11 @@ namespace
         Trace trace;
         Digital digital(trace);
         Pwm pwm(trace);
-        Operation_HBridgeWrite operation(&digital, &pwm, 7, 8, 9, 1000.0f,
-            Operation_HBridgeWrite::ZeroDirection1High | Operation_HBridgeWrite::ZeroDirection2High
-            | Operation_HBridgeWrite::ZeroPwmHigh | Operation_HBridgeWrite::DisabledDirection2High);
+        digitalService = &digital;
+        pwmService = &pwm;
+        Bridge operation(7, 8, 9, 1000.0f,
+            Bridge::ZeroDirection1High | Bridge::ZeroDirection2High
+            | Bridge::ZeroPwmHigh | Bridge::DisabledDirection2High);
         for (float invalid : {1.1f, -1.1f, std::numeric_limits<float>::infinity(),
                               -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
         {
@@ -253,49 +273,52 @@ namespace
             EXPECT_EQ(access, PinAccess::Output);
             return pin == 999 ? PinRoute<IPwmService>{&pwm, 7} : PinRoute<IPwmService>{};
         });
-        Operation_HBridgeWrite operation(&digitalRouter, &pwmRouter, 999, 215, 216, 1000.0f, 0);
+        digitalService = &digitalRouter;
+        pwmService = &pwmRouter;
+        Bridge operation(999, 215, 216, 1000.0f, 0);
         operation.Execute(-0.5f, true);
         EXPECT_EQ(trace.directions, 2U);
         EXPECT_FLOAT_EQ(trace.duty, 0.5f);
         EXPECT_EQ(trace.reads, 0U);
     }
 
-    OperationFactory hbridgeFactory;
-    ServiceRegistry hbridgeRegistry;
-    constexpr auto hbridgeEntries = EmbeddedIOOperationFactoryEntries<20000, &hbridgeFactory, &hbridgeRegistry>;
 
-    TEST(HBridgeWriteTests, FactoryConsumesAlignedConfigurationAndExecuteUsesDutyThenEnable)
+    Trace registryTrace;
+    Digital registryDigital(registryTrace);
+    Pwm registryPwm(registryTrace);
+    constexpr IDigitalService *digitalOutput = &registryDigital;
+    constexpr IPwmService *pwmOutput = &registryPwm;
+
+    TEST(HBridgeWriteTests, RegistryConsumesAlignedConfigurationAndExecuteUsesDutyThenEnable)
     {
-        Trace trace;
-        Digital digital(trace);
-        Pwm pwm(trace);
-        hbridgeRegistry.Register<IDigitalService>(&digital);
-        hbridgeRegistry.Register<IPwmService>(&pwm);
-        hbridgeFactory.Register(hbridgeEntries.data(), hbridgeEntries.size());
-        alignas(float) unsigned char config[32] = {};
-        void* cursor = config;
-        size_t written = 0;
-        Config::AssignAndOffset<uint32_t>(cursor, written, 20032);
-        Config::AssignAndOffset<uint16_t>(cursor, written, 7);
-        Config::AssignAndOffset<uint16_t>(cursor, written, 8);
-        Config::AssignAndOffset<uint16_t>(cursor, written, 9);
-        Config::AssignAndOffset<float>(cursor, written, 500.0f);
-        Config::AssignAndOffset<uint8_t>(cursor, written, Operation_HBridgeWrite::ZeroPwmHigh);
-        const size_t expected = written;
-        Config::AssignAndOffset<uint32_t>(cursor, written, 0x12345678);
-        size_t consumed = 0;
-        std::unique_ptr<AbstractOperation> operation(hbridgeFactory.Create(config, consumed));
-        ASSERT_NE(operation, nullptr);
-        EXPECT_EQ(consumed, expected);
+        auto &trace = registryTrace;
+        trace = {};
+        using Services = EmbeddedIOOperationServices<NoService<ITimerService>, digitalOutput,
+            NoService<IAnalogService>, NoService<ICANService>, pwmOutput>;
+        constexpr auto hbridgeEntries = IO::Operations<Services>();
+        struct Image
+        {
+            Instruction instruction;
+            Bridge::Config config;
+        };
+        static_assert(sizeof(Image) == 24);
+        const Image image{{20032, sizeof(Image)}, {7, 8, 9, 500.0f, Bridge::ZeroPwmHigh}};
+        Interpreter interpreter;
+        VariableMap map;
+        Root root{2};
+        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), hbridgeEntries.data(), hbridgeEntries.size(), map, &root, 1));
+        auto execute = [&](Variable x, Variable enable) {
+            Variable *args[] = {&x, &enable};
+            OperationReference{&interpreter, root.Address}.Invoke(args);
+        };
         EXPECT_FLOAT_EQ(trace.period, 0.002f);
-        operation->Execute(-0.25f, true);
+        execute(-0.25f, true);
         EXPECT_EQ(trace.directions, 2U);
         EXPECT_FLOAT_EQ(trace.duty, 0.25f);
-        operation->Execute(0.0f, true);
+        execute(0.0f, true);
         ExpectState(trace, 4);
-        operation->Execute(0.5f, false);
+        execute(0.5f, false);
         ExpectState(trace, 0);
-        hbridgeRegistry = ServiceRegistry{};
     }
 
 }

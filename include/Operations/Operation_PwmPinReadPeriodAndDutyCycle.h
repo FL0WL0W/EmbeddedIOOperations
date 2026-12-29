@@ -1,21 +1,19 @@
-#ifndef OPERATION_PWMPINREADPERIODANDDUTYCYCLE_H
-#define OPERATION_PWMPINREADPERIODANDDUTYCYCLE_H
-#include "Operations/Operation.h"
-#include "ServiceRegistry.h"
-#include "IPwmService.h"
+#pragma once
+
+#include "Operations/PwmPinRead.h"
+#include <tuple>
 
 namespace EmbeddedIOOperations
 {
-    // Period/pulse width are in seconds. Tuple outputs are period first.
-    class Operation_PwmPinReadPeriodAndDutyCycle : public OperationArchitecture::Operation<std::tuple<float, float>>
+    template<EmbeddedIOServices::IPwmService *const &PwmService>
+    struct Operation_PwmPinReadPeriodAndDutyCycle : PwmPinRead<PwmService>
     {
-        EmbeddedIOServices::IPwmService* const _pwmService;
-        const uint16_t _pin;
-    public:
-        Operation_PwmPinReadPeriodAndDutyCycle(EmbeddedIOServices::IPwmService* pwmService, uint16_t pin, uint16_t minFrequency);
-        std::tuple<float, float> Execute() override;
-        static OperationArchitecture::AbstractOperation* Create(
-            const void* config, size_t& sizeOut, const ServiceRegistry* serviceRegistry);
+        std::tuple<float, float> Execute()
+        {
+            float period;
+            float dutyCycle;
+            PwmService->ReadPeriodAndDutyCycle(this->Configuration().Pin, period, dutyCycle);
+            return {period, dutyCycle};
+        }
     };
 }
-#endif

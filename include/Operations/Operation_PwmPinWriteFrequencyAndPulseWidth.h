@@ -1,22 +1,36 @@
-#ifndef OPERATION_PWMPINWRITEFREQUENCYANDPULSEWIDTH_H
-#define OPERATION_PWMPINWRITEFREQUENCYANDPULSEWIDTH_H
+#pragma once
 
-#include "Operations/Operation.h"
-#include "ServiceRegistry.h"
+#include "Operations/Binding.h"
 #include "IPwmService.h"
+#include <cmath>
 
 namespace EmbeddedIOOperations
 {
-    class Operation_PwmPinWriteFrequencyAndPulseWidth : public OperationArchitecture::Operation<void, float, float>
+    struct Operation_PwmPinWriteFrequencyAndPulseWidthConfig
     {
-        EmbeddedIOServices::IPwmService* const _pwmService;
-        const uint16_t _pin;
+        uint16_t Pin;
+    };
+
+    template<EmbeddedIOServices::IPwmService *const &PwmService>
+    class Operation_PwmPinWriteFrequencyAndPulseWidth
+        : public OperationArchitecture::ConfiguredOperation<Operation_PwmPinWriteFrequencyAndPulseWidthConfig>
+    {
         bool _initialized = false;
+
     public:
-        Operation_PwmPinWriteFrequencyAndPulseWidth(EmbeddedIOServices::IPwmService* pwmService, uint16_t pin);
-        void Execute(float frequency, float pulseWidth) override;
-        static OperationArchitecture::AbstractOperation* Create(
-            const void* config, size_t& sizeOut, const ServiceRegistry* serviceRegistry);
+        void Execute(float frequency, float pulseWidth)
+        {
+            const auto &config = Configuration();
+            if (!std::isfinite(frequency) || frequency <= 0.0f || !std::isfinite(1.0f / frequency) ||
+                !std::isfinite(pulseWidth) || pulseWidth < 0.0f || pulseWidth > 1.0f / frequency)
+                return;
+            if (!_initialized)
+            {
+                PwmService->InitOutput(config.Pin, 1.0f / frequency, pulseWidth);
+                _initialized = true;
+            }
+            else
+                PwmService->WriteFrequencyAndPulseWidth(config.Pin, frequency, pulseWidth);
+        }
     };
 }
-#endif

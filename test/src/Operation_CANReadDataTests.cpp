@@ -2,72 +2,65 @@
 #include "gtest/gtest.h"
 #include "MockCANService.h"
 #include "Operations/Operation_CANReadData.h"
-#include "Operations/MockOperation.h"
-#include "Config.h"
-#include <tuple>
+#include "Operations/EmbeddedIOOperationRegistry.h"
+
 using namespace testing;
 using namespace EmbeddedIOServices;
 using namespace OperationArchitecture;
 using namespace EmbeddedIOOperations;
 
-namespace UnitTests
+namespace
 {
-	class Operation_CANReadDataTests : public ::testing::Test 
-	{
-		protected:
-		MockOperation<void, CANData_t> _mockOperation;
-		MockCANService _canService;
-		ServiceRegistry _serviceRegistry;
-		OperationFactory _operationFactory;
-		AbstractOperation *_operation;
-        size_t _expectedSize = 0;
-        size_t _buildSize = 0;
-        size_t _size = 0;
+    MockCANService can;
+    constexpr ICANService *canService = &can;
 
-		Operation_CANReadDataTests()
-		{
-			_serviceRegistry.Register<ICANService>(&_canService);
-			_operationFactory.Register(1, &_mockOperation);
+    class Operation_CANReadDataTests : public ::testing::Test
+    {
+    protected:
+        struct Sink
+        {
+            inline static CANData_t last;
+            void Execute(CANData_t value) { last = value; }
+        };
+        using Services = EmbeddedIOOperationServices<NoService<ITimerService>, NoService<IDigitalService>,
+            NoService<IAnalogService>, canService>;
+        static constexpr auto entries = CombineOperations(IO::Operations<Services>(),
+            std::array<OperationEntry, 1>{Bind<Sink>(50001)});
+        VariableMap map;
+        Interpreter interpreter;
+        struct
+        {
+            Instruction parent;
+            CANIdentifier_t config;
+            Instruction nested;
+        } image{{20015, 20}, {1,0}, {50001, 8}};
+        OperationReference operation{&interpreter, &image.parent};
+        void SetUp() override
+        {
+            Root root{1};
+            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), map, &root, 1));
+        }
+    };
 
-			_expectedSize = sizeof(uint32_t); // can identifier
-			Config::AlignAndAddSize<uint32_t>(_expectedSize); // operationid
-			void *config = malloc(_expectedSize);
-			void *buildConfig = config;
+    TEST_F(Operation_CANReadDataTests, CallingIdentifierNotSubscribedDoesNotCallOperation)
+    {
+        Sink::last = { 1 };
+        can.Receive({2, 0}, { 2 }, 1);
+        operation.Invoke();
 
-			//can identifier
-			Config::AssignAndOffset<uint32_t>(buildConfig, _buildSize, 1);
-			//opertaion id
-			Config::AssignAndOffset<uint32_t>(buildConfig, _buildSize, 1);
+        ASSERT_EQ(1, Sink::last.Data[0]) << "Operation called";
+    }
 
-			_operation = Operation_CANReadData::Create(config, _size, &_serviceRegistry, &_operationFactory);
-		}
-	};
+    TEST_F(Operation_CANReadDataTests, CallingIdentifierSubscribedCallsOperationOnce)
+    {
+        Sink::last = { 1 };
+        can.Receive({1, 0}, { 2 }, 1);
+        operation.Invoke();
 
-	TEST_F(Operation_CANReadDataTests, ConfigsAreCorrect)
-	{
-		ASSERT_EQ(_expectedSize, _buildSize);
-		ASSERT_EQ(_expectedSize, _size);
-	}
+        ASSERT_EQ(2, Sink::last.Data[0]) << "Operation not called";
 
-	TEST_F(Operation_CANReadDataTests, CallingIdentifierNotSubscribedDoesNotCallOperation)
-	{
-		std::get<0>(_mockOperation.Parameters) = { 1 };
-		_canService.Receive({2, 0}, { 2 }, 1);
-		_operation->Execute();
-
-	 	ASSERT_EQ(1, std::get<0>(_mockOperation.Parameters).Data[0]) << "Operation called";	
-	}
-
-	TEST_F(Operation_CANReadDataTests, CallingIdentifierSubscribedCallsOperationOnce)
-	{
-		std::get<0>(_mockOperation.Parameters) = { 1 };
-		_canService.Receive({1, 0}, { 2 }, 1);
-		_operation->Execute();
-
-	 	ASSERT_EQ(2, std::get<0>(_mockOperation.Parameters).Data[0]) << "Operation not called";	
-
-		std::get<0>(_mockOperation.Parameters) = { 1 };
-		_operation->Execute();
-	 	ASSERT_EQ(1, std::get<0>(_mockOperation.Parameters).Data[0]) << "Operation called twice";	
-	}
+        Sink::last = { 1 };
+        operation.Invoke();
+        ASSERT_EQ(1, Sink::last.Data[0]) << "Operation called twice";
+    }
 }

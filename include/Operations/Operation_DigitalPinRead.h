@@ -1,22 +1,30 @@
-#include "Operations/Operation.h"
-#include "ServiceRegistry.h"
+#pragma once
+
+#include "Operations/Binding.h"
 #include "IDigitalService.h"
 
-#ifndef OPERATION_DIGITALPINREAD_H
-#define OPERATION_DIGITALPINREAD_H
 namespace EmbeddedIOOperations
 {
-	class Operation_DigitalPinRead : public OperationArchitecture::Operation<bool>
-	{
-	protected:
-		EmbeddedIOServices::IDigitalService * const _digitalService;
-		const uint16_t _pin;
-		const bool _inverted;
-	public:		
-        Operation_DigitalPinRead(EmbeddedIOServices::IDigitalService * const digitalService, uint16_t pin, bool inverted);
-		bool Execute() override;
+    struct Operation_DigitalPinReadConfig
+    {
+        uint16_t Pin;
+        uint8_t Flags;
+        uint8_t Reserved;
+    };
 
-		static OperationArchitecture::AbstractOperation *Create(const void *config, size_t &sizeOut, const ServiceRegistry *serviceRegistry);
-	};
+    template<EmbeddedIOServices::IDigitalService *const &DigitalService>
+    struct Operation_DigitalPinRead
+        : OperationArchitecture::ConfiguredOperation<Operation_DigitalPinReadConfig>
+    {
+        static void Initialize(const void *data)
+        {
+            DigitalService->InitPin(static_cast<const Config *>(data)->Pin, EmbeddedIOServices::In);
+        }
+
+        bool Execute()
+        {
+            const auto &pin = Configuration();
+            return DigitalService->Read(pin.Pin) != bool(pin.Flags);
+        }
+    };
 }
-#endif

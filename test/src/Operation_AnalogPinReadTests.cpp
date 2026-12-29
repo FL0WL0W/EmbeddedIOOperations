@@ -2,6 +2,7 @@
 #include "gtest/gtest.h"
 #include "Operations/Operation_AnalogPinRead.h"
 #include "MockAnalogService.h"
+
 using namespace testing;
 using namespace EmbeddedIOServices;
 using namespace OperationArchitecture;
@@ -9,42 +10,40 @@ using namespace EmbeddedIOOperations;
 
 namespace UnitTests
 {
-	class Operation_AnalogPinReadTests : public Test
-	{
-		protected:
-		MockAnalogService _analogService;
-		ServiceRegistry _serviceRegistry;
-		AbstractOperation *_operation;
-		size_t _size = 0;
+    class Operation_AnalogPinReadTests : public Test
+    {
+    protected:
+        MockAnalogService _analogService;
+        inline static IAnalogService *analogService;
+        using Op = Operation_AnalogPinRead<analogService>;
+        const Op::Config config{1, 0, 0};
+        Instance<Op> _operation{&config};
 
-		Operation_AnalogPinReadTests() 
-		{
-			_serviceRegistry.Register<IAnalogService>(&_analogService);
+        void SetUp() override
+        {
+            analogService = &_analogService;
+            EXPECT_CALL(_analogService, InitPin(1));
+            Op::Initialize(&config);
+        }
+    };
 
-			void *config = malloc(sizeof(uint16_t));
+    TEST_F(Operation_AnalogPinReadTests, ConfigsAreCorrect)
+    {
+        constexpr auto binding = Bind<Op>(1);
+        EXPECT_FALSE(binding.Persistent);
+        EXPECT_EQ(1, binding.Check(&config, 4));
+        EXPECT_EQ(-1, binding.Check(&config, 0));
+    }
 
-			//pin 1
-			*reinterpret_cast<uint16_t *>(config) = 1;
+    TEST_F(Operation_AnalogPinReadTests, WhenGettingValue_ThenCorrectValueIsReturned)
+    {
+        EXPECT_CALL(_analogService, Read(1)).Times(1).WillOnce(Return(0.0f));
+        ASSERT_FLOAT_EQ(0.0f, _operation.Execute());
 
-			EXPECT_CALL(_analogService, InitPin(1)).Times(1);
-			_operation = Operation_AnalogPinRead::Create(config, _size, &_serviceRegistry);
-		}
-	};
+        EXPECT_CALL(_analogService, Read(1)).Times(1).WillOnce(Return(1.0f));
+        ASSERT_FLOAT_EQ(1.0f, _operation.Execute());
 
-	TEST_F(Operation_AnalogPinReadTests, ConfigsAreCorrect)
-	{
-		ASSERT_EQ(sizeof(uint16_t), _size);
-	}
-
-	TEST_F(Operation_AnalogPinReadTests, WhenGettingValue_ThenCorrectValueIsReturned)
-	{
-		EXPECT_CALL(_analogService, Read(1)).Times(1).WillOnce(Return(0.0f));
-		ASSERT_FLOAT_EQ(0.0f, _operation->Execute<float>());
-
-		EXPECT_CALL(_analogService, Read(1)).Times(1).WillOnce(Return(1.0f));
-		ASSERT_FLOAT_EQ(1.0f, _operation->Execute<float>());
-
-		EXPECT_CALL(_analogService, Read(1)).Times(1).WillOnce(Return(0.5f));
-		ASSERT_FLOAT_EQ(0.5f, _operation->Execute<float>());
-	}
+        EXPECT_CALL(_analogService, Read(1)).Times(1).WillOnce(Return(0.5f));
+        ASSERT_FLOAT_EQ(0.5f, _operation.Execute());
+    }
 }

@@ -1,23 +1,38 @@
-#ifndef OPERATION_PWMPINWRITEDUTYCYCLE_H
-#define OPERATION_PWMPINWRITEDUTYCYCLE_H
+#pragma once
 
-#include "Operations/Operation.h"
-#include "ServiceRegistry.h"
+#include "Operations/Binding.h"
 #include "IPwmService.h"
+#include <cmath>
 
 namespace EmbeddedIOOperations
 {
-    class Operation_PwmPinWriteDutyCycle : public OperationArchitecture::Operation<void, float>
+    struct Operation_PwmPinWriteDutyCycleConfig
     {
-        EmbeddedIOServices::IPwmService* const _pwmService;
-        const uint16_t _pin;
-        const float _frequency;
+        uint16_t Pin;
+        float Frequency;
+    };
+
+    template<EmbeddedIOServices::IPwmService *const &PwmService>
+    class Operation_PwmPinWriteDutyCycle
+        : public OperationArchitecture::ConfiguredOperation<Operation_PwmPinWriteDutyCycleConfig>
+    {
         bool _initialized = false;
+
     public:
-        Operation_PwmPinWriteDutyCycle(EmbeddedIOServices::IPwmService* pwmService, uint16_t pin, float frequency);
-        void Execute(float dutyCycle) override;
-        static OperationArchitecture::AbstractOperation* Create(
-            const void* config, size_t& sizeOut, const ServiceRegistry* serviceRegistry);
+        void Execute(float dutyCycle)
+        {
+            const auto &config = Configuration();
+            if (!std::isfinite(config.Frequency) || config.Frequency <= 0.0f ||
+                !std::isfinite(1.0f / config.Frequency) ||
+                !std::isfinite(dutyCycle) || dutyCycle < 0.0f || dutyCycle > 1.0f)
+                return;
+            if (!_initialized)
+            {
+                PwmService->InitOutput(config.Pin, 1.0f / config.Frequency, dutyCycle / config.Frequency);
+                _initialized = true;
+            }
+            else
+                PwmService->WriteDuty(config.Pin, dutyCycle);
+        }
     };
 }
-#endif

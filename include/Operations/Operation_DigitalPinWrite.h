@@ -1,23 +1,44 @@
-#include "Operations/Operation.h"
-#include "ServiceRegistry.h"
+#pragma once
+
+#include "Operations/Binding.h"
 #include "IDigitalService.h"
 
-#ifndef OPERATION_DIGITALPINWRITE_H
-#define OPERATION_DIGITALPINWRITE_H
 namespace EmbeddedIOOperations
 {
-	class Operation_DigitalPinWrite : public OperationArchitecture::Operation<void, bool>
-	{
-	protected:
-		EmbeddedIOServices::IDigitalService * const _digitalService;
-		const uint16_t _pin;
-		const bool _normalOn : 1;
-		const bool _highZ : 1;
-	public:		
-        Operation_DigitalPinWrite(EmbeddedIOServices::IDigitalService * const digitalService, uint16_t pin, const bool normalOn, const bool highZ);
-		void Execute(bool x) override;
+    struct Operation_DigitalPinWriteConfig
+    {
+        uint16_t Pin;
+        uint8_t Flags;
+        uint8_t Reserved;
+    };
 
-		static OperationArchitecture::AbstractOperation *Create(const void *config, size_t &sizeOut, const ServiceRegistry *serviceRegistry);
-	};
+    template<EmbeddedIOServices::IDigitalService *const &DigitalService>
+    struct Operation_DigitalPinWrite
+        : OperationArchitecture::ConfiguredOperation<Operation_DigitalPinWriteConfig>
+    {
+        static void Initialize(const void *data)
+        {
+            const auto &pin = *static_cast<const Config *>(data);
+            const bool normalOn = pin.Flags & 1;
+            const bool highZ = pin.Flags & 2;
+            if (highZ && normalOn)
+                DigitalService->InitPin(pin.Pin, EmbeddedIOServices::In);
+            else
+            {
+                DigitalService->InitPin(pin.Pin, EmbeddedIOServices::Out);
+                DigitalService->Write(pin.Pin, normalOn);
+            }
+        }
+
+        void Execute(bool value)
+        {
+            const auto &pin = Configuration();
+            const bool level = bool(pin.Flags & 1) != value;
+            const bool highZ = pin.Flags & 2;
+            if (highZ)
+                DigitalService->InitPin(pin.Pin, level ? EmbeddedIOServices::In : EmbeddedIOServices::Out);
+            if (!highZ || !level)
+                DigitalService->Write(pin.Pin, level);
+        }
+    };
 }
-#endif

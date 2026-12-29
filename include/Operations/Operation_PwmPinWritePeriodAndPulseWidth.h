@@ -1,22 +1,36 @@
-#ifndef OPERATION_PWMPINWRITEPERIODANDPULSEWIDTH_H
-#define OPERATION_PWMPINWRITEPERIODANDPULSEWIDTH_H
+#pragma once
 
-#include "Operations/Operation.h"
-#include "ServiceRegistry.h"
+#include "Operations/Binding.h"
 #include "IPwmService.h"
+#include <cmath>
 
 namespace EmbeddedIOOperations
 {
-    class Operation_PwmPinWritePeriodAndPulseWidth : public OperationArchitecture::Operation<void, float, float>
+    struct Operation_PwmPinWritePeriodAndPulseWidthConfig
     {
-        EmbeddedIOServices::IPwmService* const _pwmService;
-        const uint16_t _pin;
+        uint16_t Pin;
+    };
+
+    template<EmbeddedIOServices::IPwmService *const &PwmService>
+    class Operation_PwmPinWritePeriodAndPulseWidth
+        : public OperationArchitecture::ConfiguredOperation<Operation_PwmPinWritePeriodAndPulseWidthConfig>
+    {
         bool _initialized = false;
+
     public:
-        Operation_PwmPinWritePeriodAndPulseWidth(EmbeddedIOServices::IPwmService* pwmService, uint16_t pin);
-        void Execute(float period, float pulseWidth) override;
-        static OperationArchitecture::AbstractOperation* Create(
-            const void* config, size_t& sizeOut, const ServiceRegistry* serviceRegistry);
+        void Execute(float period, float pulseWidth)
+        {
+            const auto &config = Configuration();
+            if (!std::isfinite(period) || period <= 0.0f ||
+                !std::isfinite(pulseWidth) || pulseWidth < 0.0f || pulseWidth > period)
+                return;
+            if (!_initialized)
+            {
+                PwmService->InitOutput(config.Pin, period, pulseWidth);
+                _initialized = true;
+            }
+            else
+                PwmService->WritePeriodAndPulseWidth(config.Pin, period, pulseWidth);
+        }
     };
 }
-#endif

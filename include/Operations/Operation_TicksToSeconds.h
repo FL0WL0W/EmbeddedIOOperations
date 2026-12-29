@@ -1,20 +1,15 @@
-#include "Operations/Operation.h"
-#include "ServiceRegistry.h"
+#pragma once
+
 #include "ITimerService.h"
 
-#ifndef OPERATION_TICKSTOSECONDS_H
-#define OPERATION_TICKSTOSECONDS_H
 namespace EmbeddedIOOperations
 {
-	class Operation_TicksToSeconds : public OperationArchitecture::Operation<float, uint32_t>
-	{
-	protected:
-		EmbeddedIOServices::ITimerService * const _timerService;
-	public:		
-        Operation_TicksToSeconds(EmbeddedIOServices::ITimerService * const timerService);
-		float Execute(uint32_t ticks) override;
-
-		static OperationArchitecture::AbstractOperation *Create(const ServiceRegistry *serviceRegistry);
-	};
+    template<EmbeddedIOServices::ITimerService *const &TimerService>
+    struct Operation_TicksToSeconds
+    {
+        float Execute(EmbeddedIOServices::tick_t ticks)
+        {
+            return static_cast<float>(ticks) / TimerService->GetTicksPerSecond();
+        }
+    };
 }
-#endif

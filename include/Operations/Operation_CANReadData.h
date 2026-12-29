@@ -1,27 +1,70 @@
-#include "Operations/Operation.h"
-#include "Operations/OperationFactory.h"
-#include "ServiceRegistry.h"
+#pragma once
+
+#include <cstring>
+#include "Operations/Interpreter.h"
+#include <new>
 #include "ICANService.h"
 
-#ifndef OPERATION_CANREADDATA_H
-#define OPERATION_CANREADDATA_H
 namespace EmbeddedIOOperations
 {
-	class Operation_CANReadData : public OperationArchitecture::Operation<void>
-	{
-	protected:
-		EmbeddedIOServices::ICANService * const _canService;
-		OperationArchitecture::AbstractOperation * const _operation;
-		const EmbeddedIOServices::can_receive_callback_id_t _canReceiveCallbackId;
-		EmbeddedIOServices::CANData_t _data;
-		volatile bool _dataChanged = false;
-	public:		
-        Operation_CANReadData(EmbeddedIOServices::ICANService * const canService, OperationArchitecture::AbstractOperation * const operation, const EmbeddedIOServices::CANIdentifier_t identifier);
-		~Operation_CANReadData();
-		void Execute();
-		void Sample(const EmbeddedIOServices::CANData_t data);
+    template<EmbeddedIOServices::ICANService *const &CANService>
+    class Operation_CANReadData
+    {
+    protected:
+        OperationArchitecture::OperationReference _operation;
+        const EmbeddedIOServices::can_receive_callback_id_t _canReceiveCallbackId;
+        EmbeddedIOServices::CANData_t _data{};
+        bool _received = false;
+        volatile bool _dataChanged = false;
 
-		static AbstractOperation *Create(const void *config, size_t  &sizeOut, const ServiceRegistry *serviceRegistry, OperationArchitecture::OperationFactory *factory);
-	};
+    public:
+        using Config = EmbeddedIOServices::CANIdentifier_t;
+        static constexpr int ChildSlots = 1;
+
+        static void *Create(const void *data, OperationArchitecture::OperationReference child)
+        {
+            return new (std::nothrow) Operation_CANReadData(child, *static_cast<const Config *>(data));
+        }
+
+        Operation_CANReadData(OperationArchitecture::OperationReference operation,
+            const EmbeddedIOServices::CANIdentifier_t identifier) :
+            _operation(operation),
+            _canReceiveCallbackId(CANService->RegisterReceiveCallBack(identifier,
+                [this](EmbeddedIOServices::can_send_callback_t, const EmbeddedIOServices::CANData_t data, uint8_t) {
+                    Sample(data);
+                }))
+        { }
+
+        ~Operation_CANReadData()
+        {
+            CANService->UnRegisterReceiveCallBack(_canReceiveCallbackId);
+        }
+
+        void Execute()
+        {
+            //if data hasn't changed, do nothing
+            if(!_dataChanged)
+                return;
+
+            EmbeddedIOServices::CANData_t data;
+            //put this in a while loop in case CAN sample comes in while we are copying data to temporary buffer
+            while(_dataChanged)
+            {
+                _dataChanged = false;
+                std::memcpy(&data, &_data, sizeof(EmbeddedIOServices::CANData_t));
+            }
+
+            //we have our data, feed it to our operation
+            _operation.Send(data);
+        }
+
+        void Sample(const EmbeddedIOServices::CANData_t data)
+        {
+            if(_received && std::memcmp(&data, &_data, sizeof(EmbeddedIOServices::CANData_t)) == 0)
+                return;
+            std::memcpy(&_data, &data, sizeof(EmbeddedIOServices::CANData_t));
+            _received = true;
+            _dataChanged = true;
+        }
+    };
 }
-#endif

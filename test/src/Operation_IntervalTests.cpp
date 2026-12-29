@@ -1,76 +1,58 @@
-#include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "Operations/Operation_Interval.h"
-#include "MockTimerService.h"
-#include "Operations/MockOperation.h"
-#include "Config.h"
-using namespace testing;
+#include "Operations/EmbeddedIOOperationRegistry.h"
+
 using namespace EmbeddedIOServices;
 using namespace OperationArchitecture;
 using namespace EmbeddedIOOperations;
 
-namespace UnitTests
+namespace
 {
-	class Operation_IntervalTests : public Test
-	{
-		protected:
-		MockOperation<void, uint8_t> _mockOperation;
-		AbstractOperation *_operation;
-		MockTimerService _timerService;
-		ServiceRegistry _serviceRegistry;
-		OperationFactory _operationFactory;
-        size_t _expectedSize = 0;
-        size_t _buildSize = 0;
-        size_t _size = 0;
+    struct Clock final : ITimerService
+    {
+        tick_t now = 0;
+        unsigned reads = 0;
+        tick_t GetTick() override { ++reads; return now; }
+        tick_t GetTicksPerSecond() override { return 10; }
+        void ScheduleCallBack(tick_t) override { ADD_FAILURE(); }
+    };
+    Clock timer;
+    constexpr ITimerService *timerService = &timer;
 
-		Operation_IntervalTests() 
-		{
-			_serviceRegistry.Register<ITimerService>(&_timerService);
-			_operationFactory.Register(1, &_mockOperation);
+    struct Sink
+    {
+        inline static uint8_t last;
+        void Execute(uint8_t value) { last = value; }
+    };
 
-			_expectedSize = sizeof(float); // interval time
-			Config::AlignAndAddSize<uint32_t>(_expectedSize); // operationid
-			void *config = malloc(_expectedSize);
-			void *buildConfig = config;
-
-			//interval time
-			Config::AssignAndOffset<float>(buildConfig, _buildSize, 0.5f);
-			//opertaion id
-			Config::AssignAndOffset<uint32_t>(buildConfig, _buildSize, 1);
-
-			EXPECT_CALL(_timerService, GetTicksPerSecond()).Times(1).WillOnce(Return(10));
-			_operation = Operation_Interval::Create(config, _size, &_serviceRegistry, &_operationFactory);
-		}
-	};
-
-	TEST_F(Operation_IntervalTests, ConfigsAreCorrect)
-	{
-		ASSERT_EQ(_expectedSize, _buildSize);
-		ASSERT_EQ(_expectedSize, _size);
-	}
-
-	TEST_F(Operation_IntervalTests, WhenExecutingOperation_WrappedOperationIsOnlyExecutedOnInterval)
-	{
-		EXPECT_CALL(_timerService, GetTick()).Times(1).WillOnce(Return(100000));
-		_operation->Execute(1);
-		ASSERT_EQ(std::get<0>(_mockOperation.Parameters), 1);
-		EXPECT_CALL(_timerService, GetTick()).Times(1).WillOnce(Return(0));
-		_operation->Execute(2);
-		ASSERT_EQ(std::get<0>(_mockOperation.Parameters), 2);
-		EXPECT_CALL(_timerService, GetTick()).Times(1).WillOnce(Return(2));
-		_operation->Execute(3);
-		ASSERT_EQ(std::get<0>(_mockOperation.Parameters), 2);
-		EXPECT_CALL(_timerService, GetTick()).Times(1).WillOnce(Return(3));
-		_operation->Execute(4);
-		ASSERT_EQ(std::get<0>(_mockOperation.Parameters), 2);
-		EXPECT_CALL(_timerService, GetTick()).Times(1).WillOnce(Return(5));
-		_operation->Execute(5);
-		ASSERT_EQ(std::get<0>(_mockOperation.Parameters), 5); 
-		EXPECT_CALL(_timerService, GetTick()).Times(1).WillOnce(Return(8));
-		_operation->Execute(6);
-		ASSERT_EQ(std::get<0>(_mockOperation.Parameters), 5);
-		EXPECT_CALL(_timerService, GetTick()).Times(1).WillOnce(Return(10));
-		_operation->Execute(7);
-		ASSERT_EQ(std::get<0>(_mockOperation.Parameters), 7);
-	}
+    TEST(Operation_IntervalTests, WhenExecutingOperation_WrappedOperationIsOnlyExecutedOnInterval)
+    {
+        using Services = EmbeddedIOOperationServices<timerService>;
+        static constexpr auto entries = CombineOperations(IO::Operations<Services>(),
+            std::array<OperationEntry, 1>{Bind<Sink>(50001)});
+        struct
+        {
+            Instruction parent;
+            float config;
+            Instruction nested;
+        } image{{20014, 20}, 0.5f, {50001, 8}};
+        VariableMap map;
+        Interpreter interpreter;
+        Root root{1};
+        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), map, &root, 1));
+        OperationReference operation{&interpreter, root.Address};
+        auto check = [&](tick_t tick, uint8_t value, uint8_t expected) {
+            timer.now = tick;
+            timer.reads = 0;
+            operation.Send(value);
+            EXPECT_EQ(1u, timer.reads);
+            EXPECT_EQ(expected, Sink::last);
+        };
+        check(100000, 1, 1);
+        check(0, 2, 2);
+        check(2, 3, 2);
+        check(3, 4, 2);
+        check(5, 5, 5);
+        check(8, 6, 5);
+        check(10, 7, 7);
+    }
 }

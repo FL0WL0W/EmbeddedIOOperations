@@ -1,32 +1,46 @@
-#include "Operations/Operation.h"
-#include "Operations/OperationFactory.h"
+#pragma once
+
+#include "Operations/Binding.h"
 #include "ICANService.h"
 
-#ifndef OPERATION_CANPARSEDATA_H
-#define OPERATION_CANPARSEDATA_H
 namespace EmbeddedIOOperations
 {
-	struct Operation_CANParseDataConfig 
-	{
-		float Multiplier;
-		float Adder;
-		uint8_t BitLocation;
-		uint8_t BitLength;
-		bool CastToBool : 1;
-		bool CastToInt : 1;
-		uint8_t Reserved;
-	};
+    struct Operation_CANParseDataConfig
+    {
+        struct Field
+        {
+            float Multiplier;
+            float Adder;
+            uint8_t BitLocation;
+            uint8_t BitLength;
+            bool CastToBool : 1;
+            bool CastToInt : 1;
+            uint8_t Reserved;
+        };
 
-	class Operation_CANParseData : public OperationArchitecture::AbstractOperation
-	{
-	protected:
-		const Operation_CANParseDataConfig * const _configs;
-		const uint8_t _numberOfVariables;
-	public:		
-        Operation_CANParseData(const uint8_t numberOfVariables, const Operation_CANParseDataConfig * const configs);
-		void AbstractExecute(OperationArchitecture::Variable **variables);
+        uint8_t Count;
+        uint8_t Reserved[3];
 
-		static AbstractOperation *Create(const void *config, size_t  &sizeOut);
-	};
+        const Field *Fields() const { return reinterpret_cast<const Field *>(this + 1); }
+    };
+
+    struct Operation_CANParseData : OperationArchitecture::ConfiguredOperation<Operation_CANParseDataConfig>
+    {
+        using Field = Config::Field;
+
+        static constexpr size_t Slots = 0; // dynamic arity
+        static int Check(const void *data, size_t bytes)
+        {
+            if (bytes < sizeof(Config)) return -1;
+            const auto &c = *static_cast<const Config *>(data);
+            if (bytes != sizeof(Config) + c.Count * sizeof(Field)) return -1;
+            for (size_t i = 0; i < c.Count; ++i)
+            {
+                const auto &field = c.Fields()[i];
+                if (!field.BitLength || field.BitLocation + field.BitLength > 64) return -1;
+            }
+            return c.Count + 1;
+        }
+        void ExecuteFrame(OperationArchitecture::Variable **variables);
+    };
 }
-#endif

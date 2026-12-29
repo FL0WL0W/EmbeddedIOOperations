@@ -1,0 +1,30 @@
+#pragma once
+
+#include "IAnalogService.h"
+#include "ICANService.h"
+#include "IDigitalService.h"
+#include "IPwmService.h"
+#include "ITimerService.h"
+
+namespace EmbeddedIOOperations
+{
+    // A named pointer lets C++17 bind a base interface even when its
+    // implementation is a member of the board object.
+    template<class Interface>
+    inline constexpr Interface *NoService = nullptr;
+
+    template<
+        EmbeddedIOServices::ITimerService *const &timerService = NoService<EmbeddedIOServices::ITimerService>,
+        EmbeddedIOServices::IDigitalService *const &digitalService = NoService<EmbeddedIOServices::IDigitalService>,
+        EmbeddedIOServices::IAnalogService *const &analogService = NoService<EmbeddedIOServices::IAnalogService>,
+        EmbeddedIOServices::ICANService *const &canService = NoService<EmbeddedIOServices::ICANService>,
+        EmbeddedIOServices::IPwmService *const &pwmService = NoService<EmbeddedIOServices::IPwmService>>
+    struct EmbeddedIOOperationServices
+    {
+        static constexpr EmbeddedIOServices::ITimerService *const &TimerService = timerService;
+        static constexpr EmbeddedIOServices::IDigitalService *const &DigitalService = digitalService;
+        static constexpr EmbeddedIOServices::IAnalogService *const &AnalogService = analogService;
+        static constexpr EmbeddedIOServices::ICANService *const &CANService = canService;
+        static constexpr EmbeddedIOServices::IPwmService *const &PwmService = pwmService;
+    };
+}

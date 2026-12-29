@@ -2,7 +2,7 @@
 #include "gtest/gtest.h"
 #include "Operations/Operation_DigitalPinRead.h"
 #include "MockDigitalService.h"
-#include "Config.h"
+
 using namespace testing;
 using namespace EmbeddedIOServices;
 using namespace OperationArchitecture;
@@ -10,77 +10,56 @@ using namespace EmbeddedIOOperations;
 
 namespace UnitTests
 {
-	class Operation_DigitalPinReadTests : public Test
-	{
-		protected:
-		MockDigitalService _digitalService;
-		ServiceRegistry _serviceRegistry;
-		AbstractOperation *_operationInverted;
-		AbstractOperation *_operationUninverted;
-        size_t _sizeInverted = 0;
-        size_t _sizeUnInverted = 0;
-        size_t _expectedSize = 0;
-        size_t _buildSizeInverted = 0;
-        size_t _buildSizeUnInverted = 0;
+    class Operation_DigitalPinReadTests : public Test
+    {
+    protected:
+        MockDigitalService _digitalService;
+        inline static IDigitalService *digitalService;
+        using Op = Operation_DigitalPinRead<digitalService>;
+        const Op::Config configUninverted{1, 0, 0};
+        Instance<Op> _operationUninverted{&configUninverted};
+        const Op::Config configInverted{2, 1, 0};
+        Instance<Op> _operationInverted{&configInverted};
 
-		Operation_DigitalPinReadTests() 
-		{
-			_serviceRegistry.Register<IDigitalService>(&_digitalService);
+        void SetUp() override
+        {
+            digitalService = &_digitalService;
+            EXPECT_CALL(_digitalService, InitPin(1, In));
+            Op::Initialize(&configUninverted);
+            EXPECT_CALL(_digitalService, InitPin(2, In));
+            Op::Initialize(&configInverted);
+        }
+    };
 
-			_expectedSize = sizeof(uint16_t);
-			Config::AlignAndAddSize<bool>(_expectedSize);
-			void *configUninverted = malloc(_expectedSize);
-			void *buildConfig = configUninverted;
+    TEST_F(Operation_DigitalPinReadTests, ConfigsAreCorrect)
+    {
+        constexpr auto binding = Bind<Op>(1);
+        EXPECT_FALSE(binding.Persistent);
+        EXPECT_EQ(1, binding.Check(&configUninverted, 4));
+        EXPECT_EQ(-1, binding.Check(&configUninverted, 0));
+    }
 
-			//pin 1
-			Config::AssignAndOffset<uint16_t>(buildConfig, _buildSizeUnInverted, 1);
-			//inverted false
-			Config::AssignAndOffset<bool>(buildConfig, _buildSizeUnInverted, false);
-			
-			void *configInverted = malloc(_expectedSize);
-			buildConfig = configInverted;
+    TEST_F(Operation_DigitalPinReadTests, WhenGettingHighForUninverted_ThenTrueIsReturned)
+    {
+        EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(true));
+        ASSERT_EQ(true, _operationUninverted.Execute());
+    }
 
-			//pin 2
-			Config::AssignAndOffset<uint16_t>(buildConfig, _buildSizeInverted, 2);
-			//inverted true
-			Config::AssignAndOffset<bool>(buildConfig, _buildSizeInverted, true);
+    TEST_F(Operation_DigitalPinReadTests, WhenGettingLowForUninverted_ThenFalseIsReturned)
+    {
+        EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(false));
+        ASSERT_EQ(false, _operationUninverted.Execute());
+    }
 
-			EXPECT_CALL(_digitalService, InitPin(1, In)).Times(1);
-			EXPECT_CALL(_digitalService, InitPin(2, In)).Times(1);
-			_operationUninverted = Operation_DigitalPinRead::Create(configUninverted, _sizeInverted, &_serviceRegistry);
-			_operationInverted = Operation_DigitalPinRead::Create(configInverted, _sizeUnInverted, &_serviceRegistry);
-		}
-	};
+    TEST_F(Operation_DigitalPinReadTests, WhenGettingHighForInverted_ThenFalseIsReturned)
+    {
+        EXPECT_CALL(_digitalService, Read(2)).Times(1).WillOnce(Return(true));
+        ASSERT_EQ(false, _operationInverted.Execute());
+    }
 
-	TEST_F(Operation_DigitalPinReadTests, ConfigsAreCorrect)
-	{
-		ASSERT_EQ(_expectedSize, _buildSizeUnInverted);
-		ASSERT_EQ(_expectedSize, _buildSizeInverted);
-		ASSERT_EQ(_expectedSize, _sizeUnInverted);
-		ASSERT_EQ(_expectedSize, _sizeInverted);
-	}
-
-	TEST_F(Operation_DigitalPinReadTests, WhenGettingHighForUninverted_ThenTrueIsReturned)
-	{
-		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(true));
-		ASSERT_EQ(true, _operationUninverted->Execute<bool>());
-	}
-
-	TEST_F(Operation_DigitalPinReadTests, WhenGettingLowForUninverted_ThenFalseIsReturned)
-	{
-		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(false));
-		ASSERT_EQ(false, _operationUninverted->Execute<bool>());
-	}
-
-	TEST_F(Operation_DigitalPinReadTests, WhenGettingHighForInverted_ThenFalseIsReturned)
-	{
-		EXPECT_CALL(_digitalService, Read(2)).Times(1).WillOnce(Return(true));
-		ASSERT_EQ(false, _operationInverted->Execute<bool>());
-	}
-
-	TEST_F(Operation_DigitalPinReadTests, WhenGettingLowForInverted_ThenTrueIsReturned)
-	{
-		EXPECT_CALL(_digitalService, Read(2)).Times(1).WillOnce(Return(false));
-		ASSERT_EQ(true, _operationInverted->Execute<bool>());
-	}
+    TEST_F(Operation_DigitalPinReadTests, WhenGettingLowForInverted_ThenTrueIsReturned)
+    {
+        EXPECT_CALL(_digitalService, Read(2)).Times(1).WillOnce(Return(false));
+        ASSERT_EQ(true, _operationInverted.Execute());
+    }
 }

@@ -3,10 +3,9 @@
 #include "Operations/Operation_DigitalPinInterruptRecord.h"
 #include "MockDigitalService.h"
 #include "MockTimerService.h"
-#include "Config.h"
+#include <memory>
 using namespace testing;
 using namespace EmbeddedIOServices;
-using namespace OperationArchitecture;
 using namespace EmbeddedIOOperations;
 
 namespace UnitTests
@@ -16,56 +15,40 @@ namespace UnitTests
 		protected:
 		MockDigitalService _digitalService;
 		MockTimerService _timerService;
-		ServiceRegistry _serviceRegistry;
-		AbstractOperation *_operation;
-		callback_t _callBack = 0;
-		Record<bool> *_record;
-        size_t _expectedSize = 0;
-        size_t _buildSize = 0;
-        size_t _size = 0;
+		inline static IDigitalService *digitalService;
+		inline static ITimerService *timerService;
+		using Recorder = Operation_DigitalPinInterruptRecord<digitalService, timerService>;
+		callback_t _callBack;
+		std::unique_ptr<Recorder> _operation;
 
-		Operation_DigitalPinInterruptRecordTests() 
+		void SetUp() override
 		{
-			_serviceRegistry.Register<IDigitalService>(&_digitalService);
-			_serviceRegistry.Register<ITimerService>(&_timerService);
-
-			_expectedSize = sizeof(uint16_t);
-			Config::AlignAndAddSize<bool>(_expectedSize);
-			Config::AlignAndAddSize<uint16_t>(_expectedSize);
-			void *config = malloc(_expectedSize);
-			void *buildConfig = config;
-
-			//pin 1
-			Config::AssignAndOffset<uint16_t>(buildConfig, _buildSize, 1);
-			//inverted false
-			Config::AssignAndOffset<bool>(buildConfig, _buildSize, false);
-			//length
-			Config::AssignAndOffset<uint16_t>(buildConfig, _buildSize, 8);
-
-			
-			EXPECT_CALL(_digitalService, AttachInterrupt(1, _))
-				.Times(1)
-				.WillOnce(SaveArg<1>(&_callBack));
-
-			_operation = Operation_DigitalPinInterruptRecord::Create(config, _size, &_serviceRegistry);
+			digitalService = &_digitalService;
+			timerService = &_timerService;
+			EXPECT_CALL(_timerService, GetTicksPerSecond()).WillOnce(Return(1000));
+			EXPECT_CALL(_digitalService, AttachInterrupt(1, _)).WillOnce(SaveArg<1>(&_callBack));
+			EXPECT_CALL(_digitalService, DetachInterrupt(1));
+			_operation = std::make_unique<Recorder>(1, false, 8);
 		}
 	};
 
 	TEST_F(Operation_DigitalPinInterruptRecordTests, ConfigsAreCorrect)
 	{
-		ASSERT_EQ(_expectedSize, _buildSize);
-		ASSERT_EQ(_expectedSize, _size);
+		static_assert(sizeof(Recorder::Config) == 8);
+		const auto record = _operation->Execute();
+		EXPECT_EQ(8, record.Length);
+		EXPECT_EQ(1000u, record.TicksPerSecond);
 	}
 
 	TEST_F(Operation_DigitalPinInterruptRecordTests, WhenRecordingThenNonToggleStatesDoNotTriggerAFrame)
 	{
-        Record<bool> record = _operation->Execute<Record<bool>>();
+        Record<bool> record = _operation->Execute();
 		ASSERT_EQ(0, record.Last);
 
 		EXPECT_CALL(_timerService, GetTick()).Times(2).WillRepeatedly(Return(10));
 		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(false));
 		_callBack();
-        record = _operation->Execute<Record<bool>>();
+        record = _operation->Execute();
 		ASSERT_EQ(1, record.Last);
 		ASSERT_EQ(true, record.Frames[record.Last].Valid);
 		ASSERT_EQ(false, record.Frames[record.Last].State);
@@ -74,7 +57,7 @@ namespace UnitTests
 		EXPECT_CALL(_timerService, GetTick()).Times(2).WillRepeatedly(Return(11));
 		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(false));
 		_callBack();
-        record = _operation->Execute<Record<bool>>();
+        record = _operation->Execute();
 		ASSERT_EQ(1, record.Last);
 		ASSERT_EQ(true, record.Frames[record.Last].Valid);
 		ASSERT_EQ(false, record.Frames[record.Last].State);
@@ -83,7 +66,7 @@ namespace UnitTests
 		EXPECT_CALL(_timerService, GetTick()).Times(2).WillRepeatedly(Return(12));
 		EXPECT_CALL(_digitalService, Read(1)).Times(1).WillOnce(Return(true));
 		_callBack();
-        record = _operation->Execute<Record<bool>>();
+        record = _operation->Execute();
 		ASSERT_EQ(2, record.Last);
 		ASSERT_EQ(true, record.Frames[record.Last].Valid);
 		ASSERT_EQ(true, record.Frames[record.Last].State);

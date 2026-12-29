@@ -1,21 +1,15 @@
-#include "Operations/Operation.h"
-#include "ServiceRegistry.h"
-#include "IPwmService.h"
+#pragma once
 
-#ifndef OPERATION_DUTYCYCLEPINREAD_H
-#define OPERATION_DUTYCYCLEPINREAD_H
+#include "Operations/PwmPinRead.h"
+
 namespace EmbeddedIOOperations
 {
-	class Operation_DutyCyclePinRead : public OperationArchitecture::Operation<float>
-	{
-	protected:
-		EmbeddedIOServices::IPwmService * const _pwmService;
-		const uint16_t _pin;
-	public:		
-        Operation_DutyCyclePinRead(EmbeddedIOServices::IPwmService * const pwmService, const uint16_t pin, const uint16_t minFrequency);
-		float Execute() override;
-
-		static OperationArchitecture::AbstractOperation *Create(const void *config, size_t &sizeOut, const ServiceRegistry *serviceRegistry);
-	};
+    template<EmbeddedIOServices::IPwmService *const &PwmService>
+    struct Operation_DutyCyclePinRead : PwmPinRead<PwmService>
+    {
+        float Execute()
+        {
+            return PwmService->ReadDuty(this->Configuration().Pin);
+        }
+    };
 }
-#endif

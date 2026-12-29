@@ -1,10 +1,10 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "MockPwmService.h"
-#include "Config.h"
-#include "Operations/Operation_Package.h"
-#include "Operations/EmbeddedIOOperationFactoryRegister.h"
+#include "Operations/EmbeddedIOOperationRegistry.h"
+#include <cstddef>
 #include <limits>
+#include <type_traits>
 #include <memory>
 
 using namespace testing;
@@ -14,6 +14,42 @@ using namespace EmbeddedIOOperations;
 
 namespace
 {
+    IPwmService *pwmService;
+
+    template<class Op>
+    void ReadPackage(Variable &first, Variable &second)
+    {
+        static constexpr auto entry = Bind<Op>(50001);
+        struct
+        {
+            Instruction package;
+            Instruction capture;
+            typename Op::Config config;
+            uint32_t ids[2];
+        } image{{Interpreter::Package, 28}, {entry.Id, 12}, {7, 2}, {0, 0}};
+        VariableMap map;
+        Interpreter interpreter;
+        Root root{2};
+        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), &entry, 1, map, &root, 1));
+        Variable *args[] = {&first, &second};
+        OperationReference{&interpreter, root.Address}.Invoke(args);
+        EXPECT_EQ(0u, interpreter.InstanceCount());
+    }
+
+    template<class Write>
+    void CheckWritePayload(const typename Write::Config &config)
+    {
+        struct Payload
+        {
+            typename Write::Config config;
+            uint32_t nextId;
+        };
+        const Payload payload{config, 0x12345678};
+        const auto entry = Bind<Write>(1);
+        EXPECT_EQ(entry.Check(&payload.config, offsetof(Payload, nextId)), int(Binding::Method<Write>::Slots));
+        EXPECT_EQ(entry.Check(&payload.config, sizeof(payload)), -1);
+    }
+
     class PwmMock : public MockPwmService
     {
     public:
@@ -32,7 +68,10 @@ namespace
     TEST(PwmOperationsTests, WritePeriodAndPulseWidthInitializesThenUsesItsServiceMethod)
     {
         StrictMock<PwmMock> pwm;
-        Operation_PwmPinWritePeriodAndPulseWidth operation(&pwm, 7);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWritePeriodAndPulseWidth<pwmService>;
+        const Write::Config config{7};
+        Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WritePeriodAndPulseWidth(7, FloatEq(0.002f), 0.001f));
@@ -43,26 +82,23 @@ namespace
     TEST(PwmOperationsTests, WritePeriodAndPulseWidthReadsOnlyItsOwnConfiguration)
     {
         StrictMock<PwmMock> pwm;
-        ServiceRegistry registry;
-        registry.Register<IPwmService>(&pwm);
-        alignas(float) unsigned char config[16] = {};
-        void* cursor = config;
-        size_t written = 0;
-        Config::AssignAndOffset<uint16_t>(cursor, written, 7);
-        // The next operation's ID must remain unread by Create.
-        const size_t expected = written;
-        Config::AssignAndOffset<uint32_t>(cursor, written, 0x12345678);
-        size_t consumed = 0;
-        std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWritePeriodAndPulseWidth::Create(config, consumed, &registry));
-        EXPECT_EQ(consumed, expected);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWritePeriodAndPulseWidth<pwmService>;
+        static_assert(sizeof(Write::Config) == 2);
+        const Write::Config config{7};
+        CheckWritePayload<Write>(config);
+        Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
-        operation->Execute(0.001f, 0.00025f);
+        operation.Execute(0.001f, 0.00025f);
     }
 
     TEST(PwmOperationsTests, WriteFrequencyAndPulseWidthInitializesThenUsesItsServiceMethod)
     {
         StrictMock<PwmMock> pwm;
-        Operation_PwmPinWriteFrequencyAndPulseWidth operation(&pwm, 7);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWriteFrequencyAndPulseWidth<pwmService>;
+        const Write::Config config{7};
+        Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WriteFrequencyAndPulseWidth(7, 2000.0f, 0.000125f));
@@ -73,26 +109,23 @@ namespace
     TEST(PwmOperationsTests, WriteFrequencyAndPulseWidthReadsOnlyItsOwnConfiguration)
     {
         StrictMock<PwmMock> pwm;
-        ServiceRegistry registry;
-        registry.Register<IPwmService>(&pwm);
-        alignas(float) unsigned char config[16] = {};
-        void* cursor = config;
-        size_t written = 0;
-        Config::AssignAndOffset<uint16_t>(cursor, written, 7);
-        // The next operation's ID must remain unread by Create.
-        const size_t expected = written;
-        Config::AssignAndOffset<uint32_t>(cursor, written, 0x12345678);
-        size_t consumed = 0;
-        std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWriteFrequencyAndPulseWidth::Create(config, consumed, &registry));
-        EXPECT_EQ(consumed, expected);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWriteFrequencyAndPulseWidth<pwmService>;
+        static_assert(sizeof(Write::Config) == 2);
+        const Write::Config config{7};
+        CheckWritePayload<Write>(config);
+        Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
-        operation->Execute(1000.0f, 0.00025f);
+        operation.Execute(1000.0f, 0.00025f);
     }
 
     TEST(PwmOperationsTests, WriteFrequencyAndDutyCycleInitializesThenUsesItsServiceMethod)
     {
         StrictMock<PwmMock> pwm;
-        Operation_PwmPinWriteFrequencyAndDutyCycle operation(&pwm, 7);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWriteFrequencyAndDutyCycle<pwmService>;
+        const Write::Config config{7};
+        Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WriteFrequencyAndDuty(7, 2000.0f, 0.75f));
@@ -103,26 +136,23 @@ namespace
     TEST(PwmOperationsTests, WriteFrequencyAndDutyCycleReadsOnlyItsOwnConfiguration)
     {
         StrictMock<PwmMock> pwm;
-        ServiceRegistry registry;
-        registry.Register<IPwmService>(&pwm);
-        alignas(float) unsigned char config[16] = {};
-        void* cursor = config;
-        size_t written = 0;
-        Config::AssignAndOffset<uint16_t>(cursor, written, 7);
-        // The next operation's ID must remain unread by Create.
-        const size_t expected = written;
-        Config::AssignAndOffset<uint32_t>(cursor, written, 0x12345678);
-        size_t consumed = 0;
-        std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWriteFrequencyAndDutyCycle::Create(config, consumed, &registry));
-        EXPECT_EQ(consumed, expected);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWriteFrequencyAndDutyCycle<pwmService>;
+        static_assert(sizeof(Write::Config) == 2);
+        const Write::Config config{7};
+        CheckWritePayload<Write>(config);
+        Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
-        operation->Execute(1000.0f, 0.25f);
+        operation.Execute(1000.0f, 0.25f);
     }
 
     TEST(PwmOperationsTests, WriteFrequencyInitializesThenUsesItsServiceMethod)
     {
         StrictMock<PwmMock> pwm;
-        Operation_PwmPinWriteFrequency operation(&pwm, 7, 0.25f);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWriteFrequency<pwmService>;
+        const Write::Config config{7, 0.25f};
+        Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WriteFrequency(7, 2000.0f));
@@ -133,27 +163,23 @@ namespace
     TEST(PwmOperationsTests, WriteFrequencyReadsOnlyItsOwnConfiguration)
     {
         StrictMock<PwmMock> pwm;
-        ServiceRegistry registry;
-        registry.Register<IPwmService>(&pwm);
-        alignas(float) unsigned char config[16] = {};
-        void* cursor = config;
-        size_t written = 0;
-        Config::AssignAndOffset<uint16_t>(cursor, written, 7);
-        Config::AssignAndOffset<float>(cursor, written, 0.25f);
-        // The next operation's ID must remain unread by Create.
-        const size_t expected = written;
-        Config::AssignAndOffset<uint32_t>(cursor, written, 0x12345678);
-        size_t consumed = 0;
-        std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWriteFrequency::Create(config, consumed, &registry));
-        EXPECT_EQ(consumed, expected);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWriteFrequency<pwmService>;
+        static_assert(sizeof(Write::Config) == 8);
+        const Write::Config config{7, 0.25f};
+        CheckWritePayload<Write>(config);
+        Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
-        operation->Execute(1000.0f);
+        operation.Execute(1000.0f);
     }
 
     TEST(PwmOperationsTests, WritePulseWidthInitializesThenUsesItsServiceMethod)
     {
         StrictMock<PwmMock> pwm;
-        Operation_PwmPinWritePulseWidth operation(&pwm, 7, 1000.0f);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWritePulseWidth<pwmService>;
+        const Write::Config config{7, 1000.0f};
+        Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WritePulseWidth(7, 0.0005f));
@@ -164,27 +190,23 @@ namespace
     TEST(PwmOperationsTests, WritePulseWidthReadsOnlyItsOwnConfiguration)
     {
         StrictMock<PwmMock> pwm;
-        ServiceRegistry registry;
-        registry.Register<IPwmService>(&pwm);
-        alignas(float) unsigned char config[16] = {};
-        void* cursor = config;
-        size_t written = 0;
-        Config::AssignAndOffset<uint16_t>(cursor, written, 7);
-        Config::AssignAndOffset<float>(cursor, written, 1000.0f);
-        // The next operation's ID must remain unread by Create.
-        const size_t expected = written;
-        Config::AssignAndOffset<uint32_t>(cursor, written, 0x12345678);
-        size_t consumed = 0;
-        std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWritePulseWidth::Create(config, consumed, &registry));
-        EXPECT_EQ(consumed, expected);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWritePulseWidth<pwmService>;
+        static_assert(sizeof(Write::Config) == 8);
+        const Write::Config config{7, 1000.0f};
+        CheckWritePayload<Write>(config);
+        Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
-        operation->Execute(0.00025f);
+        operation.Execute(0.00025f);
     }
 
     TEST(PwmOperationsTests, WriteDutyCycleInitializesThenUsesItsServiceMethod)
     {
         StrictMock<PwmMock> pwm;
-        Operation_PwmPinWriteDutyCycle operation(&pwm, 7, 1000.0f);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWriteDutyCycle<pwmService>;
+        const Write::Config config{7, 1000.0f};
+        Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
         EXPECT_CALL(pwm, WriteDuty(7, 0.75f));
@@ -195,50 +217,42 @@ namespace
     TEST(PwmOperationsTests, WriteDutyCycleReadsOnlyItsOwnConfiguration)
     {
         StrictMock<PwmMock> pwm;
-        ServiceRegistry registry;
-        registry.Register<IPwmService>(&pwm);
-        alignas(float) unsigned char config[16] = {};
-        void* cursor = config;
-        size_t written = 0;
-        Config::AssignAndOffset<uint16_t>(cursor, written, 7);
-        Config::AssignAndOffset<float>(cursor, written, 1000.0f);
-        // The next operation's ID must remain unread by Create.
-        const size_t expected = written;
-        Config::AssignAndOffset<uint32_t>(cursor, written, 0x12345678);
-        size_t consumed = 0;
-        std::unique_ptr<AbstractOperation> operation(Operation_PwmPinWriteDutyCycle::Create(config, consumed, &registry));
-        EXPECT_EQ(consumed, expected);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWriteDutyCycle<pwmService>;
+        static_assert(sizeof(Write::Config) == 8);
+        const Write::Config config{7, 1000.0f};
+        CheckWritePayload<Write>(config);
+        Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
-        operation->Execute(0.25f);
+        operation.Execute(0.25f);
     }
 
     TEST(PwmOperationsTests, ReadFrequencyAndPulseWidthWritesBothPackageOutputsFromOneRead)
     {
         StrictMock<PwmMock> pwm;
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
-        Variable frequency(0.0f), second(0.0f);
-        Operation_Package package(new Operation_PwmPinReadFrequencyAndPulseWidth(&pwm, 7, 2),
-            new Variable*[2]{&frequency, &second}, 2);
+        Variable frequency(0.0f);
+        Variable second(0.0f);
+        pwmService = &pwm;
         EXPECT_CALL(pwm, ReadFrequencyAndPulseWidth(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(1000.0f), SetArgReferee<2>(0.00025f)));
-        package.Execute();
+        ReadPackage<Operation_PwmPinReadFrequencyAndPulseWidth<pwmService>>(frequency, second);
         EXPECT_FLOAT_EQ(static_cast<float>(frequency), 1000.0f);
         EXPECT_FLOAT_EQ(static_cast<float>(second), 0.00025f);
     }
 
-    TEST(PwmOperationsTests, ReadFrequencyAndPulseWidthFactoryReturnsTupleInFrequencyFirstOrder)
+    TEST(PwmOperationsTests, ReadFrequencyAndPulseWidthReturnsTupleInFrequencyFirstOrder)
     {
         StrictMock<PwmMock> pwm;
-        ServiceRegistry registry;
-        registry.Register<IPwmService>(&pwm);
-        uint16_t config[] = {7, 2};
-        size_t consumed = 0;
+        pwmService = &pwm;
+        using Capture = Operation_PwmPinReadFrequencyAndPulseWidth<pwmService>;
+        const Capture::Config config{7, 2};
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
-        std::unique_ptr<AbstractOperation> operation(Operation_PwmPinReadFrequencyAndPulseWidth::Create(config, consumed, &registry));
-        EXPECT_EQ(consumed, sizeof(config));
+        Capture::Initialize(&config);
+        Instance<Capture> operation(&config);
         EXPECT_CALL(pwm, ReadFrequencyAndPulseWidth(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(1000.0f), SetArgReferee<2>(0.00025f)));
-        const auto values = static_cast<Operation_PwmPinReadFrequencyAndPulseWidth*>(operation.get())->Execute();
+        const auto values = operation.Execute();
         EXPECT_FLOAT_EQ(std::get<0>(values), 1000.0f);
         EXPECT_FLOAT_EQ(std::get<1>(values), 0.00025f);
     }
@@ -247,29 +261,28 @@ namespace
     {
         StrictMock<PwmMock> pwm;
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
-        Variable frequency(0.0f), second(0.0f);
-        Operation_Package package(new Operation_PwmPinReadFrequencyAndDutyCycle(&pwm, 7, 2),
-            new Variable*[2]{&frequency, &second}, 2);
+        Variable frequency(0.0f);
+        Variable second(0.0f);
+        pwmService = &pwm;
         EXPECT_CALL(pwm, ReadFrequencyAndDuty(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(1000.0f), SetArgReferee<2>(0.25f)));
-        package.Execute();
+        ReadPackage<Operation_PwmPinReadFrequencyAndDutyCycle<pwmService>>(frequency, second);
         EXPECT_FLOAT_EQ(static_cast<float>(frequency), 1000.0f);
         EXPECT_FLOAT_EQ(static_cast<float>(second), 0.25f);
     }
 
-    TEST(PwmOperationsTests, ReadFrequencyAndDutyCycleFactoryReturnsTupleInFrequencyFirstOrder)
+    TEST(PwmOperationsTests, ReadFrequencyAndDutyCycleReturnsTupleInFrequencyFirstOrder)
     {
         StrictMock<PwmMock> pwm;
-        ServiceRegistry registry;
-        registry.Register<IPwmService>(&pwm);
-        uint16_t config[] = {7, 2};
-        size_t consumed = 0;
+        pwmService = &pwm;
+        using Capture = Operation_PwmPinReadFrequencyAndDutyCycle<pwmService>;
+        const Capture::Config config{7, 2};
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
-        std::unique_ptr<AbstractOperation> operation(Operation_PwmPinReadFrequencyAndDutyCycle::Create(config, consumed, &registry));
-        EXPECT_EQ(consumed, sizeof(config));
+        Capture::Initialize(&config);
+        Instance<Capture> operation(&config);
         EXPECT_CALL(pwm, ReadFrequencyAndDuty(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(1000.0f), SetArgReferee<2>(0.25f)));
-        const auto values = static_cast<Operation_PwmPinReadFrequencyAndDutyCycle*>(operation.get())->Execute();
+        const auto values = operation.Execute();
         EXPECT_FLOAT_EQ(std::get<0>(values), 1000.0f);
         EXPECT_FLOAT_EQ(std::get<1>(values), 0.25f);
     }
@@ -277,7 +290,10 @@ namespace
     TEST(PwmOperationsTests, InvalidInitialWaveformDoesNotPreventLaterInitialization)
     {
         StrictMock<PwmMock> pwm;
-        Operation_PwmPinWritePeriodAndPulseWidth operation(&pwm, 7);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWritePeriodAndPulseWidth<pwmService>;
+        const Write::Config config{7};
+        Instance<Write> operation(&config);
         operation.Execute(0.0f, 0.0f);
         operation.Execute(0.001f, std::numeric_limits<float>::quiet_NaN());
         operation.Execute(0.001f, 0.002f);
@@ -288,7 +304,10 @@ namespace
     TEST(PwmOperationsTests, WritePeriodInitializesThenUsesItsPeriodServiceMethod)
     {
         StrictMock<PwmMock> pwm;
-        Operation_PwmPinWritePeriod operation(&pwm, 7, 0.25f);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWritePeriod<pwmService>;
+        const Write::Config config{7, 0.25f};
+        Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, 0.001f, 0.00025f));
         EXPECT_CALL(pwm, WritePeriod(7, 0.002f));
@@ -299,7 +318,10 @@ namespace
     TEST(PwmOperationsTests, WritePeriodAndDutyCycleInitializesThenUsesItsPeriodServiceMethod)
     {
         StrictMock<PwmMock> pwm;
-        Operation_PwmPinWritePeriodAndDutyCycle operation(&pwm, 7);
+        pwmService = &pwm;
+        using Write = Operation_PwmPinWritePeriodAndDutyCycle<pwmService>;
+        const Write::Config config{7};
+        Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, 0.001f, 0.00025f));
         EXPECT_CALL(pwm, WritePeriodAndDutyCycle(7, 0.002f, 0.75f));
@@ -311,12 +333,12 @@ namespace
     {
         StrictMock<PwmMock> pwm;
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
-        Variable period(0.0f), second(0.0f);
-        Operation_Package package(new Operation_PwmPinReadPeriodAndPulseWidth(&pwm, 7, 2),
-            new Variable*[2]{&period, &second}, 2);
+        Variable period(0.0f);
+        Variable second(0.0f);
+        pwmService = &pwm;
         EXPECT_CALL(pwm, ReadPeriodAndPulseWidth(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(0.001f), SetArgReferee<2>(0.00025f)));
-        package.Execute();
+        ReadPackage<Operation_PwmPinReadPeriodAndPulseWidth<pwmService>>(period, second);
         EXPECT_FLOAT_EQ(static_cast<float>(period), 0.001f);
         EXPECT_FLOAT_EQ(static_cast<float>(second), 0.00025f);
     }
@@ -325,12 +347,12 @@ namespace
     {
         StrictMock<PwmMock> pwm;
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
-        Variable period(0.0f), second(0.0f);
-        Operation_Package package(new Operation_PwmPinReadPeriodAndDutyCycle(&pwm, 7, 2),
-            new Variable*[2]{&period, &second}, 2);
+        Variable period(0.0f);
+        Variable second(0.0f);
+        pwmService = &pwm;
         EXPECT_CALL(pwm, ReadPeriodAndDutyCycle(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(0.001f), SetArgReferee<2>(0.25f)));
-        package.Execute();
+        ReadPackage<Operation_PwmPinReadPeriodAndDutyCycle<pwmService>>(period, second);
         EXPECT_FLOAT_EQ(static_cast<float>(period), 0.001f);
         EXPECT_FLOAT_EQ(static_cast<float>(second), 0.25f);
     }
@@ -339,42 +361,72 @@ namespace
     {
         StrictMock<PwmMock> pwm;
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
-        Operation_PwmPinReadPeriod operation(&pwm, 7, 2);
+        pwmService = &pwm;
+        using Capture = Operation_PwmPinReadPeriod<pwmService>;
+        const Capture::Config config{7, 2};
+        Capture::Initialize(&config);
+        Instance<Capture> operation(&config);
         const float period = std::numeric_limits<float>::denorm_min();
         EXPECT_CALL(pwm, ReadPeriodAndPulseWidth(7, _, _))
             .WillOnce(DoAll(SetArgReferee<1>(period), SetArgReferee<2>(0.0f)));
         EXPECT_FLOAT_EQ(operation.Execute(), period);
     }
 
-    OperationFactory factory;
-    ServiceRegistry factoryRegistry;
-    constexpr auto entries = EmbeddedIOOperationFactoryEntries<20000, &factory, &factoryRegistry>;
 
-    TEST(PwmOperationsTests, FactoryRegistersTheNewOperationsWithoutChangingExistingIds)
+    struct RegistryPwm final : IPwmService
     {
-        StrictMock<PwmMock> pwm;
-        factoryRegistry.Register<IPwmService>(&pwm);
-        factory.Register(entries.data(), entries.size());
-        const uint32_t ids[] = {20008, 20020, 20021, 20022, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031};
-        for (uint32_t id : ids)
+        unsigned inputs = 0;
+        void InitInput(pwmpin_t pin, float frequency) override
         {
-            alignas(float) unsigned char config[16] = {};
-            void* cursor = config;
-            size_t written = 0;
-            Config::AssignAndOffset<uint32_t>(cursor, written, id);
-            Config::AssignAndOffset<uint16_t>(cursor, written, 7);
-            if ((id >= 20020 && id <= 20022) || id == 20028)
-                Config::AssignAndOffset<float>(cursor, written, (id == 20020 || id == 20028) ? 0.25f : 1000.0f);
-            if (id == 20025 || id == 20026 || id == 20027 || id == 20029 || id == 20031)
-            {
-                Config::AssignAndOffset<uint16_t>(cursor, written, 2);
-                EXPECT_CALL(pwm, InitInput(7, 2.0f));
-            }
-            size_t consumed = 0;
-            std::unique_ptr<AbstractOperation> operation(factory.Create(config, consumed));
-            ASSERT_NE(operation, nullptr) << id;
-            EXPECT_EQ(consumed, written) << id;
+            EXPECT_EQ(7, pin);
+            EXPECT_FLOAT_EQ(2.0f, frequency);
+            ++inputs;
         }
-        factoryRegistry = ServiceRegistry{};
+        void InitOutput(pwmpin_t, float, float) override { ADD_FAILURE(); }
+        void ReadPeriodAndPulseWidth(pwmpin_t, float &, float &) override { ADD_FAILURE(); }
+        void WritePeriodAndPulseWidth(pwmpin_t, float, float) override { ADD_FAILURE(); }
+    };
+    RegistryPwm registryPwm;
+    constexpr IPwmService *pwmOutput = &registryPwm;
+
+    TEST(PwmOperationsTests, RegistryPreservesOperationIds)
+    {
+        using Services = EmbeddedIOOperationServices<NoService<ITimerService>, NoService<IDigitalService>,
+            NoService<IAnalogService>, NoService<ICANService>, pwmOutput>;
+        constexpr auto entries = IO::Operations<Services>();
+        auto check = [&](uint32_t id, auto config) {
+            struct Image
+            {
+                Instruction instruction;
+                decltype(config) payload;
+            };
+            const Image image{{id, sizeof(Image)}, config};
+            constexpr bool capture = std::is_same_v<decltype(config), PwmPinReadConfig>;
+            registryPwm.inputs = 0;
+            Root root{2};
+            VariableMap variables;
+            Interpreter interpreter;
+            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), variables, &root, 1)) << id;
+            EXPECT_EQ(capture ? 1u : 0u, registryPwm.inputs) << id;
+            EXPECT_EQ(capture ? 0u : 1u, interpreter.InstanceCount()) << id;
+        };
+
+        const PwmPinReadConfig input{7, 2};
+        check(20004, input);
+        check(20005, input);
+        check(20006, input);
+        check(20008, Operation_PwmPinWritePeriodAndPulseWidthConfig{7});
+        check(20020, Operation_PwmPinWriteFrequencyConfig{7, 0.25f});
+        check(20021, Operation_PwmPinWritePulseWidthConfig{7, 1000.0f});
+        check(20022, Operation_PwmPinWriteDutyCycleConfig{7, 1000.0f});
+        check(20023, Operation_PwmPinWriteFrequencyAndPulseWidthConfig{7});
+        check(20024, Operation_PwmPinWriteFrequencyAndDutyCycleConfig{7});
+        check(20025, input);
+        check(20026, input);
+        check(20027, input);
+        check(20028, Operation_PwmPinWritePeriodConfig{7, 0.25f});
+        check(20029, input);
+        check(20030, Operation_PwmPinWritePeriodAndDutyCycleConfig{7});
+        check(20031, input);
     }
 }

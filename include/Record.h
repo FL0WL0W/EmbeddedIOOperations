@@ -2,6 +2,8 @@
 
 #ifndef RECORD_H
 #define RECORD_H
+#include <cstdlib>
+#include <new>
 namespace EmbeddedIOOperations
 {
 	template<typename state_t>
@@ -48,7 +50,7 @@ namespace EmbeddedIOOperations
 		static frameindex_t Add(const frameindex_t &val1, frameindex_t val2, const frameindex_t &length)
 		{
 			val2 %= length;
-			if(val1 + val2 > length)
+			if(val1 + val2 >= length)
 				return (val1 + val2) - length;
 			return val1 + val2;
 		}
@@ -58,5 +60,27 @@ namespace EmbeddedIOOperations
 		EmbeddedIOServices::tick_t TicksPerSecond;
 		Frame<state_t> *Frames;
 	};
+    // Record values copied into Variables borrow the frames. Only the producer
+    // owns the storage and releases it after detaching its callback.
+    template<class T>
+    struct RecordBuffer : Record<T>
+    {
+        using Record<T>::Record;
+        RecordBuffer(const RecordBuffer &) = delete;
+        RecordBuffer &operator=(const RecordBuffer &) = delete;
+        ~RecordBuffer() { free(this->Frames); }
+    };
+
+    template<class Op, class... Args>
+    void *CreateRecorder(Args... args)
+    {
+        auto *op = new (std::nothrow) Op(args...);
+        if (op && !op->Valid())
+        {
+            delete op;
+            return nullptr;
+        }
+        return op;
+    }
 }
 #endif
