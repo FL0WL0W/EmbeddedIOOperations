@@ -20,6 +20,7 @@ namespace UnitTests
 		using Recorder = Operation_DigitalPinInterruptRecord<digitalService, timerService>;
 		Recorder::Config _config{1, 0, 0, 8, 0};
 		callback_t _callBack;
+		Frame<bool> frames[8];
 		std::unique_ptr<Recorder> _operation;
 
 		void SetUp() override
@@ -29,7 +30,7 @@ namespace UnitTests
 			EXPECT_CALL(_timerService, GetTicksPerSecond()).WillOnce(Return(1000));
 			EXPECT_CALL(_digitalService, AttachInterrupt(1, _)).WillOnce(SaveArg<1>(&_callBack));
 			EXPECT_CALL(_digitalService, DetachInterrupt(1));
-			_operation = std::make_unique<Recorder>(&_config);
+			_operation = std::make_unique<Recorder>(&_config, frames);
 			ASSERT_TRUE(_operation->Valid());
 			ASSERT_TRUE(_operation->Initialize());
 		}

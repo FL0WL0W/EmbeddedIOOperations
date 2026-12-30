@@ -23,16 +23,26 @@ namespace EmbeddedIOOperations
         : public OperationArchitecture::ConfiguredOperation<Operation_DigitalPinInterruptRecordConfig>
     {
     protected:
-        RecordBuffer<bool> _record;
+        Record<bool> _record;
 
     public:
-        explicit Operation_DigitalPinInterruptRecord(const Config *config) : ConfiguredOperation(config) { }
+        static void *Create(OperationArchitecture::StateArena &arena, const void *data)
+        {
+            const auto *config = static_cast<const Config *>(data);
+            auto *frames = arena.Array<Frame<bool>>(config->Length);
+            return arena.Create<Operation_DigitalPinInterruptRecord>(config, frames);
+        }
+
+        Operation_DigitalPinInterruptRecord(const Config *config, Frame<bool> *frames) : ConfiguredOperation(config)
+        {
+            _record.Frames = frames;
+        }
 
         bool Initialize()
         {
             _record.TicksPerSecond = TimerService->GetTicksPerSecond();
-            _record.Initialize(Configuration().Length);
             if (!_record.Frames) return false;
+            _record.Length = Configuration().Length;
             DigitalService->AttachInterrupt(Configuration().Pin, [this]() { this->Sample(); });
             return true;
         }
@@ -45,6 +55,7 @@ namespace EmbeddedIOOperations
 
         Record<bool> Execute()
         {
+            if (!_record.Length) return {};
             const uint16_t last = _record.Last;
             if(!_record.Frames[last].Valid)
                 return _record;

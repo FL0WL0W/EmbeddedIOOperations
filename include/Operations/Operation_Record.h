@@ -28,7 +28,7 @@ namespace EmbeddedIOOperations
         : public OperationArchitecture::ConfiguredOperation<Operation_RecordConfig>
     {
     protected:
-        RecordBuffer<state_t> _record;
+        Record<state_t> _record;
 
         // The timer owns each one-shot callback. An outstanding callback can
         // outlive the recorder, so detach its target on teardown.
@@ -85,13 +85,23 @@ namespace EmbeddedIOOperations
                    Configuration().Period * TimerService->GetTicksPerSecond() < 4294967296.0f;
         }
 
-        explicit Operation_Record(const Config *config) : ConfiguredOperation(config) { }
+        static void *Create(OperationArchitecture::StateArena &arena, const void *data)
+        {
+            const auto *config = static_cast<const Config *>(data);
+            auto *frames = arena.Array<Frame<state_t>>(config->Length);
+            return arena.Create<Operation_Record>(config, frames);
+        }
+
+        Operation_Record(const Config *config, Frame<state_t> *frames) : ConfiguredOperation(config)
+        {
+            _record.Frames = frames;
+        }
 
         bool Initialize()
         {
             _record.TicksPerSecond = TimerService->GetTicksPerSecond();
-            _record.Initialize(Configuration().Length);
             if (!_record.Frames) return false;
+            _record.Length = Configuration().Length;
             const auto period = PeriodTicks();
             if (period) StartSampling(period);
             return true;
@@ -105,8 +115,7 @@ namespace EmbeddedIOOperations
 
         Record<state_t> Execute()
         {
-            if (!_record.Length || !_record.Frames)
-                return _record;
+            if (!_record.Length) return {};
 
             const auto index = _record.Last;
             std::atomic_signal_fence(std::memory_order_acquire);

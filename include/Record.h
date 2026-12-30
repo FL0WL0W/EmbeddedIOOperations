@@ -13,7 +13,7 @@ namespace EmbeddedIOOperations
 		state_t State;
 		bool Valid : 1;
 
-		Frame() : Valid(false) {}
+		Frame() : Tick(0), State{}, Valid(false) {}
 	};
 	template<>
 	struct Frame<bool>
@@ -23,7 +23,7 @@ namespace EmbeddedIOOperations
 		bool State : 1;
 		bool Valid : 1;
 
-		Frame() : Valid(false) {}
+		Frame() : Tick(0), State{}, Valid(false) {}
 	};
 	typedef uint16_t frameindex_t;
 	template<typename state_t>

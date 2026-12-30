@@ -35,6 +35,7 @@ namespace
         inline static Interpreter interpreter;
         static constexpr Interpreter *owner = &interpreter;
         using Recorder = Operation_Record<float, timerService, owner>;
+        Frame<float> frames[8];
         static constexpr auto entry = Bind<Source>(5);
         struct
         {
@@ -56,7 +57,7 @@ namespace
 	TEST_F(Operation_RecordTests, ConfigAndSampleOnExecute)
 	{
 		image.config = {0, 8, 0};
-		Recorder recorder(&image.config);
+		Recorder recorder(&image.config, frames);
 		ASSERT_TRUE(recorder.Valid());
 		ASSERT_TRUE(recorder.Initialize());
 		timer.Interrupt(10);
@@ -76,7 +77,7 @@ namespace
 	{
 		{
 			image.config = {0.010F, 3, 0};
-			Recorder recorder(&image.config);
+			Recorder recorder(&image.config, frames);
 			ASSERT_TRUE(recorder.Valid());
 			ASSERT_TRUE(recorder.Initialize());
 			timer.Interrupt(0);
@@ -104,7 +105,7 @@ namespace
 	TEST_F(Operation_RecordTests, ReadsThePeriodFromTheBoundConfig)
 	{
 		image.config = {0.010F, 4, 0};
-		Recorder recorder(&image.config);
+		Recorder recorder(&image.config, frames);
 		ASSERT_TRUE(recorder.Valid());
 		ASSERT_TRUE(recorder.Initialize());
 		timer.Interrupt(0);
@@ -128,7 +129,7 @@ namespace
 	{
 		{
 			image.config = {0.010F, 8, 0};
-			Recorder recorder(&image.config);
+			Recorder recorder(&image.config, frames);
 			ASSERT_TRUE(recorder.Valid());
 			ASSERT_TRUE(recorder.Initialize());
 			timer.Interrupt(21);
@@ -158,7 +159,7 @@ namespace
 		fillQueue();
 		{
 			image.config = {0.010F, 4, 0};
-			Recorder recorder(&image.config);
+			Recorder recorder(&image.config, frames);
 			ASSERT_TRUE(recorder.Valid());
 			ASSERT_TRUE(recorder.Initialize());
 			timer.Interrupt(0);
@@ -180,7 +181,7 @@ namespace
 		timer.now = 0xfffffff0u;
 		{
 			image.config = {0.010F, 8, 0};
-			Recorder recorder(&image.config);
+			Recorder recorder(&image.config, frames);
 			ASSERT_TRUE(recorder.Valid());
 			ASSERT_TRUE(recorder.Initialize());
 			timer.Interrupt(0xfffffffau);
@@ -193,7 +194,7 @@ namespace
 		}
 		{
 			image.config = {0.010F, 8, 0};
-			Recorder unused(&image.config);
+			Recorder unused(&image.config, frames);
 			ASSERT_TRUE(unused.Valid());
 			ASSERT_TRUE(unused.Initialize());
 		}
@@ -205,7 +206,7 @@ namespace
 	{
 		{
 			image.config = {0.01f, 0, 0};
-			Recorder recorder(&image.config);
+			Recorder recorder(&image.config, frames);
 			EXPECT_FALSE(recorder.Valid());
 			image.config = {-1.0f, 4, 0};
 			EXPECT_FALSE(recorder.Valid());
