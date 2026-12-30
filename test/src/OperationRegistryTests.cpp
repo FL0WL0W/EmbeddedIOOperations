@@ -38,7 +38,7 @@ namespace
     {
         first.value = 1.5f;
         second.value = 2.5f;
-        Root root{1};
+        Root root{{1, 0}};
         ASSERT_TRUE(a.Load(&input, sizeof(input), firstEntries.data(), firstEntries.size(), &root, 1));
         ASSERT_TRUE(b.Load(&input, sizeof(input), secondEntries.data(), secondEntries.size(), &root, 1));
         Operation<&a> readA{&input.instruction};
@@ -55,7 +55,7 @@ namespace
 
     TEST(OperationRegistryTests, NoHardwareExcludesAnalogInputs)
     {
-        Root root{1};
+        Root root{{1, 0}};
         EXPECT_FALSE(a.Load(&input, sizeof(input), noServices.data(), noServices.size(), &root, 1));
     }
 
@@ -63,7 +63,7 @@ namespace
     {
         constexpr auto duplicate = CombineOperations(firstEntries, secondEntries);
         first.initialized = 0;
-        Root root{1};
+        Root root{{1, 0}};
         EXPECT_FALSE(a.Load(&input, sizeof(input), duplicate.data(), duplicate.size(), &root, 1));
         EXPECT_EQ(0u, first.initialized);
     }
@@ -78,7 +78,7 @@ namespace
     TEST(OperationRegistryTests, ChecksumWritesBackToTheInputFrame)
     {
         const Checksum image;
-        Root root{1};
+        Root root{{0, 1}};
         ASSERT_TRUE(a.Load(&image, sizeof(image), noServices.data(), noServices.size(), &root, 1));
         Variable frame = CANData_t{{0xff, 1, 2, 3, 4, 5, 6, 7}};
         Variable *args[] = {&frame};
@@ -94,7 +94,7 @@ namespace
     TEST(OperationRegistryTests, ChecksumRejectsOutOfBoundsAccess)
     {
         Checksum image;
-        Root root{1};
+        Root root{{0, 1}};
         image.config = {57, 8, 0};
         EXPECT_FALSE(a.Load(&image, sizeof(image), noServices.data(), noServices.size(), &root, 1));
         image.config = {0, 8, 57};

@@ -46,8 +46,8 @@ namespace UnitTests
     {
         constexpr auto binding = Bind<Op>(1);
         EXPECT_FALSE(binding.Persistent);
-        EXPECT_EQ(1, binding.Validate({&configNormalOff, 4}));
-        EXPECT_EQ(-1, binding.Validate({&configNormalOff, 0}));
+        EXPECT_EQ((OperationSignature{0, 1}), binding.Validate({&configNormalOff, 4}));
+        EXPECT_EQ(OperationSignature::Invalid(), binding.Validate({&configNormalOff, 0}));
     }
 
     TEST_F(Operation_DigitalPinWriteTests, WhenWritingTrueForNormalOff_ThenPinWrittenTrue)

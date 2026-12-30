@@ -40,7 +40,7 @@ namespace
         void TearDown() override { interpreter.Clear(); }
         void SetUp() override
         {
-            Root root{1};
+            Root root{};
             ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1));
         }
     };

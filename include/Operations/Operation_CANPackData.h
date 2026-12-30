@@ -40,7 +40,7 @@ namespace EmbeddedIOOperations
     {
         using Field = Config::Field;
 
-        size_t VariableCount() const { return Configuration().Count + 1; }
+        OperationArchitecture::OperationSignature Signature() const { return {1, Configuration().Count}; }
         void Execute(OperationArchitecture::Variable **variables);
     };
 }

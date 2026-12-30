@@ -44,7 +44,7 @@ namespace UnitTests
 	{
 		ASSERT_EQ(&_image.fields[0], _image.config.Fields());
 		ASSERT_TRUE(_operation.Valid(sizeof(_image)));
-		ASSERT_EQ(16u, _operation.VariableCount());
+		ASSERT_EQ((OperationSignature{15, 1}), _operation.Signature());
 		ASSERT_FALSE(_operation.Valid(sizeof(_image) - sizeof(_image.fields[0])));
 	}
 

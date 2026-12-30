@@ -30,7 +30,7 @@ namespace EmbeddedIOOperations
         volatile bool _dataChanged = false;
 
     public:
-        static constexpr int ChildVariableCount = 1;
+        static constexpr OperationArchitecture::OperationSignature ChildSignature{0, 1};
 
         explicit Operation_CANReadData(const Config *config) : ConfiguredOperation(config) { }
 

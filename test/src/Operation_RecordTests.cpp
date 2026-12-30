@@ -48,7 +48,7 @@ namespace
         {
             timerService = &timer;
             Source::samples = 0;
-            Root root{1};
+            Root root{{1, 0}};
             ASSERT_TRUE(interpreter.Load(&image.source, sizeof(image.source), &entry, 1, &root, 1));
         }
 	};

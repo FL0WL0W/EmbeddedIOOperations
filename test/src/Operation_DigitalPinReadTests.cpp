@@ -35,8 +35,8 @@ namespace UnitTests
     {
         constexpr auto binding = Bind<Op>(1);
         EXPECT_FALSE(binding.Persistent);
-        EXPECT_EQ(1, binding.Validate({&configUninverted, 4}));
-        EXPECT_EQ(-1, binding.Validate({&configUninverted, 0}));
+        EXPECT_EQ((OperationSignature{1, 0}), binding.Validate({&configUninverted, 4}));
+        EXPECT_EQ(OperationSignature::Invalid(), binding.Validate({&configUninverted, 0}));
     }
 
     TEST_F(Operation_DigitalPinReadTests, WhenGettingHighForUninverted_ThenTrueIsReturned)

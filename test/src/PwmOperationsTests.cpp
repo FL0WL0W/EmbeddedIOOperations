@@ -31,7 +31,7 @@ namespace
             typename Op::Config config;
             uint32_t ids[2];
         } image{{10000, 28}, {50001, 12}, {7, 2}, {0, 0}};
-        Root root{2};
+        Root root{{2, 0}};
         ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1));
         const Operation<&interpreter> capture{root.Address};
         std::tie(first, second) = capture.template Execute<float, float>();
@@ -49,8 +49,8 @@ namespace
         };
         const Payload payload{config, 0x12345678};
         const auto entry = Bind<Write>(1);
-        EXPECT_EQ(entry.Validate({&payload.config, offsetof(Payload, nextId)}), int(Binding::Method<Write>::VariableCount));
-        EXPECT_EQ(entry.Validate({&payload.config, sizeof(payload)}), -1);
+        EXPECT_EQ(entry.Validate({&payload.config, offsetof(Payload, nextId)}), Binding::Method<Write>::Signature);
+        EXPECT_EQ(entry.Validate({&payload.config, sizeof(payload)}), OperationSignature::Invalid());
     }
 
     class PwmMock : public MockPwmService
@@ -407,7 +407,10 @@ namespace
             const Image image{{id, sizeof(Image)}, config};
             constexpr bool capture = std::is_same_v<decltype(config), PwmPinReadConfig>;
             registryPwm.inputs = 0;
-            Root root{2};
+            const bool pair = id == 20008 || id == 20023 || id == 20024 || id == 20025 ||
+                              id == 20026 || id == 20029 || id == 20030 || id == 20031;
+            const unsigned count = pair ? 2 : 1;
+            Root root{capture ? OperationSignature{count, 0} : OperationSignature{0, count}};
             ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1)) << id;
             EXPECT_EQ(capture ? 1u : 0u, registryPwm.inputs) << id;
             EXPECT_EQ(capture ? 0u : 1u, interpreter.InstanceCount()) << id;

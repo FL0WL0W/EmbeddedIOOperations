@@ -320,7 +320,7 @@ namespace
         };
         static_assert(sizeof(Image) == 24);
         Image image{{20032, sizeof(Image)}, {7, 8, 9, 500.0f, 0}};
-        Root root{2};
+        Root root{{0, 2}};
         ASSERT_TRUE(interpreter.Load(&image, sizeof(image), hbridgeEntries.data(), hbridgeEntries.size(), &root, 1));
         Operation<&interpreter> bridge{root.Address};
         EXPECT_FLOAT_EQ(trace.period, 0.002f);

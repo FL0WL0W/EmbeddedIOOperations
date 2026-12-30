@@ -77,7 +77,7 @@ namespace EmbeddedIOOperations
         }
 
     public:
-        static constexpr int ChildVariableCount = 1;
+        static constexpr OperationArchitecture::OperationSignature ChildSignature{1, 0};
 
         bool Valid() const
         {

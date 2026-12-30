@@ -36,7 +36,7 @@ namespace
             Operation_IntervalConfig config;
             Instruction nested;
         } image{{20014, 20}, {0.5f}, {50001, 8}};
-        Root root{1};
+        Root root{{0, 1}};
         ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1));
         Operation<&interpreter> operation{root.Address};
         auto check = [&](tick_t tick, uint8_t value, uint8_t expected) {

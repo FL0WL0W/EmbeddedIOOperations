@@ -27,7 +27,7 @@ namespace EmbeddedIOOperations
         EmbeddedIOServices::tick_t _startTick = 0;
 
     public:
-        static constexpr int ChildVariableCount = OperationArchitecture::OperationEntry::Forward;
+        static constexpr OperationArchitecture::OperationEntry::Forward ChildSignature{};
 
         bool Valid() const
         {
