@@ -43,7 +43,8 @@ namespace EmbeddedIOOperations
             _record.TicksPerSecond = TimerService->GetTicksPerSecond();
             if (!_record.Frames) return false;
             _record.Length = Configuration().Length;
-            DigitalService->AttachInterrupt(Configuration().Pin, [this]() { this->Sample(); });
+            DigitalService->AttachInterrupt(Configuration().Pin, *TimerService,
+                [this](EmbeddedIOServices::tick_t tick) { this->Sample(tick); });
             return true;
         }
 
@@ -73,11 +74,11 @@ namespace EmbeddedIOOperations
             return _record;
         }
 
-        void Sample()
+        void Sample(EmbeddedIOServices::tick_t tick)
         {
             const auto &config = Configuration();
             const uint16_t last = (_record.Last + 1) % _record.Length;
-            _record.Frames[last].Tick = TimerService->GetTick();
+            _record.Frames[last].Tick = tick;
             _record.Frames[last].State = DigitalService->Read(config.Pin) != (config.Inverted != 0);
             //only record toggles
             if(_record.Frames[last].State == _record.Frames[_record.Last].State && _record.Frames[_record.Last].Valid)

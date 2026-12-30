@@ -48,7 +48,7 @@ namespace
             else _trace.directions &= ~mask;
             _trace.events.push_back({Action::WriteDigital, pin, value ? 1.0f : 0.0f});
         }
-        void AttachInterrupt(digitalpin_t, callback_t) override { ADD_FAILURE(); }
+        void AttachInterrupt(digitalpin_t, ITimerService &, digital_interrupt_callback_t) override { ADD_FAILURE(); }
         void DetachInterrupt(digitalpin_t) override { ADD_FAILURE(); }
     };
 
