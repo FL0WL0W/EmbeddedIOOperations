@@ -30,18 +30,19 @@ namespace
             NoService<IAnalogService>, canService>;
         static constexpr auto entries = CombineOperations(IO::Operations<Services>(),
             std::array<OperationEntry, 1>{Bind<Sink>(50001)});
+        static constexpr uint32_t ids[] = {20015, 50001};
         struct
         {
             Instruction parent;
             Reader::Config config;
             Instruction nested;
-        } image{{20015, 20}, {{1,0}}, {50001, 8}};
+        } image{{0, 12}, {{1,0}}, {1, 4}};
         Operation<&interpreter> operation{&image.parent};
         void TearDown() override { interpreter.Clear(); }
         void SetUp() override
         {
             Root root{};
-            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1));
+            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), {ids, 2}, entries.data(), entries.size(), &root, 1));
         }
     };
 

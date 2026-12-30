@@ -39,7 +39,7 @@ namespace
         struct
         {
             Recorder::Config config;
-            Instruction source{5, 8};
+            Instruction source{0, 4};
         } image;
 
         void TearDown() override { interpreter.Clear(); }
@@ -49,7 +49,7 @@ namespace
             timerService = &timer;
             Source::samples = 0;
             Root root{{1, 0}};
-            ASSERT_TRUE(interpreter.Load(&image.source, sizeof(image.source), &entry, 1, &root, 1));
+            ASSERT_TRUE(interpreter.Load(&image.source, sizeof(image.source), {&entry.Id, 1}, &entry, 1, &root, 1));
         }
 	};
 

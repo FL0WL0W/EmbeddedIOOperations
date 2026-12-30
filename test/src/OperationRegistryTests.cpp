@@ -34,15 +34,16 @@ namespace
         Instruction instruction;
         Operation_AnalogPinReadConfig config;
     };
-    constexpr Input input{{20001, 12}, {7, 0, 0}};
+    constexpr uint32_t analogId = 20001;
+    constexpr Input input{{0, 8}, {7, 0, 0}};
 
     TEST(OperationRegistryTests, ServiceBindingsAreIndependent)
     {
         first.value = 1.5f;
         second.value = 2.5f;
         Root root{{1, 0}};
-        ASSERT_TRUE(a.Load(&input, sizeof(input), firstEntries.data(), firstEntries.size(), &root, 1));
-        ASSERT_TRUE(b.Load(&input, sizeof(input), secondEntries.data(), secondEntries.size(), &root, 1));
+        ASSERT_TRUE(a.Load(&input, sizeof(input), {&analogId, 1}, firstEntries.data(), firstEntries.size(), &root, 1));
+        ASSERT_TRUE(b.Load(&input, sizeof(input), {&analogId, 1}, secondEntries.data(), secondEntries.size(), &root, 1));
         Operation<&a> readA{&input.instruction};
         Operation<&b> readB{&input.instruction};
         EXPECT_EQ(first.initialized, 7u);
@@ -58,7 +59,7 @@ namespace
     TEST(OperationRegistryTests, NoHardwareExcludesAnalogInputs)
     {
         Root root{{1, 0}};
-        EXPECT_FALSE(a.Load(&input, sizeof(input), noServices.data(), noServices.size(), &root, 1));
+        EXPECT_FALSE(a.Load(&input, sizeof(input), {&analogId, 1}, noServices.data(), noServices.size(), &root, 1));
     }
 
     TEST(OperationRegistryTests, DuplicateIdsFailBeforeSetup)
@@ -66,13 +67,14 @@ namespace
         constexpr auto duplicate = CombineOperations(firstEntries, secondEntries);
         first.initialized = 0;
         Root root{{1, 0}};
-        EXPECT_FALSE(a.Load(&input, sizeof(input), duplicate.data(), duplicate.size(), &root, 1));
+        EXPECT_FALSE(a.Load(&input, sizeof(input), {&analogId, 1}, duplicate.data(), duplicate.size(), &root, 1));
         EXPECT_EQ(0u, first.initialized);
     }
 
+    constexpr uint32_t checksumId = 20019;
     struct Checksum
     {
-        Instruction instruction{20019, 12};
+        Instruction instruction{0, 8};
         Operation_CANCRCJ1850Config config{0, 8, 56};
         uint8_t padding = 0;
     };
@@ -81,7 +83,7 @@ namespace
     {
         const Checksum image;
         Root root{{0, 1}};
-        ASSERT_TRUE(a.Load(&image, sizeof(image), noServices.data(), noServices.size(), &root, 1));
+        ASSERT_TRUE(a.Load(&image, sizeof(image), {&checksumId, 1}, noServices.data(), noServices.size(), &root, 1));
         Variable frame = CANData_t{{0xff, 1, 2, 3, 4, 5, 6, 7}};
         Variable *args[] = {&frame};
         Operation<&a>{root.Address}.Execute(args);
@@ -98,9 +100,9 @@ namespace
         Checksum image;
         Root root{{0, 1}};
         image.config = {57, 8, 0};
-        EXPECT_FALSE(a.Load(&image, sizeof(image), noServices.data(), noServices.size(), &root, 1));
+        EXPECT_FALSE(a.Load(&image, sizeof(image), {&checksumId, 1}, noServices.data(), noServices.size(), &root, 1));
         image.config = {0, 8, 57};
-        EXPECT_FALSE(a.Load(&image, sizeof(image), noServices.data(), noServices.size(), &root, 1));
+        EXPECT_FALSE(a.Load(&image, sizeof(image), {&checksumId, 1}, noServices.data(), noServices.size(), &root, 1));
     }
 }
 
@@ -144,12 +146,14 @@ namespace
         constexpr auto otherEntries = IO::Operations<Other>();
         constexpr auto none = IO::Operations<EmbeddedIOOperationServices<&a>>();
         static_assert(none.size() == 4);
-        const Instruction tick{20009, 8};
-        const Instruction missing{20002, 12};
+        static constexpr uint32_t ids[] = {20009, 20014};
+        static constexpr uint32_t digitalId = 20002;
+        const Instruction tick{0, 4};
+        const Instruction missing{0, 8};
         Root root{{1, 0}};
         otherTimer.now = timer.now + 50;
-        ASSERT_TRUE(a.Load(&tick, sizeof(tick), entries.data(), entries.size(), &root, 1));
-        ASSERT_TRUE(b.Load(&tick, sizeof(tick), otherEntries.data(), otherEntries.size(), &root, 1));
+        ASSERT_TRUE(a.Load(&tick, sizeof(tick), {ids, 1}, entries.data(), entries.size(), &root, 1));
+        ASSERT_TRUE(b.Load(&tick, sizeof(tick), {ids, 1}, otherEntries.data(), otherEntries.size(), &root, 1));
         Operation<&a> tickA{&tick};
         Operation<&b> tickB{&tick};
         EXPECT_EQ(timer.now, tickA.Execute<tick_t>());
@@ -163,9 +167,9 @@ namespace
             Instruction interval;
             Operation_IntervalConfig config;
             Instruction child;
-        } nested{{20014, 20}, {0}, tick};
-        ASSERT_TRUE(a.Load(&nested, sizeof(nested), entries.data(), entries.size(), &root, 1));
-        ASSERT_TRUE(b.Load(&nested, sizeof(nested), otherEntries.data(), otherEntries.size(), &root, 1));
+        } nested{{1, 12}, {0}, tick};
+        ASSERT_TRUE(a.Load(&nested, sizeof(nested), {ids, 2}, entries.data(), entries.size(), &root, 1));
+        ASSERT_TRUE(b.Load(&nested, sizeof(nested), {ids, 2}, otherEntries.data(), otherEntries.size(), &root, 1));
         EXPECT_EQ(timer.now, Operation<&a>{root.Address}.Execute<tick_t>());
         EXPECT_EQ(otherTimer.now, Operation<&b>{root.Address}.Execute<tick_t>());
         EXPECT_FALSE(a.Override(&nested.interval, &nested.config, sizeof(nested.config)));
@@ -175,7 +179,7 @@ namespace
             Instruction instruction;
             Operation_DigitalPinReadConfig config;
         } input{missing, {1, 0, 0}};
-        EXPECT_FALSE(b.Load(&input, sizeof(input), otherEntries.data(), otherEntries.size(), &root, 1));
+        EXPECT_FALSE(b.Load(&input, sizeof(input), {&digitalId, 1}, otherEntries.data(), otherEntries.size(), &root, 1));
         a.Clear();
         b.Clear();
     }

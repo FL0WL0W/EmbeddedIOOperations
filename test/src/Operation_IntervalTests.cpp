@@ -30,14 +30,15 @@ namespace
         using Services = EmbeddedIOOperationServices<&interpreter, timerService>;
         static constexpr auto entries = CombineOperations(IO::Operations<Services>(),
             std::array<OperationEntry, 1>{Bind<Sink>(50001)});
+        static constexpr uint32_t ids[] = {20014, 50001};
         struct
         {
             Instruction parent;
             Operation_IntervalConfig config;
             Instruction nested;
-        } image{{20014, 20}, {0.5f}, {50001, 8}};
+        } image{{0, 12}, {0.5f}, {1, 4}};
         Root root{{0, 1}};
-        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1));
+        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), {ids, 2}, entries.data(), entries.size(), &root, 1));
         Operation<&interpreter> operation{root.Address};
         auto check = [&](tick_t tick, uint8_t value, uint8_t expected) {
             timer.now = tick;

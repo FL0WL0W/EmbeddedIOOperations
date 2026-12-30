@@ -24,15 +24,16 @@ namespace
         static Interpreter interpreter;
         static constexpr auto entries = MakeOperations(
             Bind<Operation_Package<&map, &interpreter>>(10000), Bind<Op>(50001));
+        static constexpr uint32_t ids[] = {10000, 50001};
         struct
         {
             Instruction package;
             Instruction capture;
             typename Op::Config config;
             uint32_t ids[2];
-        } image{{10000, 28}, {50001, 12}, {7, 2}, {0, 0}};
+        } image{{0, 20}, {1, 8}, {7, 2}, {0, 0}};
         Root root{{2, 0}};
-        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1));
+        ASSERT_TRUE(interpreter.Load(&image, sizeof(image), {ids, 2}, entries.data(), entries.size(), &root, 1));
         const Operation<&interpreter> capture{root.Address};
         std::tie(first, second) = capture.template Execute<float, float>();
         EXPECT_EQ(0u, interpreter.InstanceCount());
@@ -404,14 +405,14 @@ namespace
                 Instruction instruction;
                 decltype(config) payload;
             };
-            const Image image{{id, sizeof(Image)}, config};
+            const Image image{{0, sizeof(Image)}, config};
             constexpr bool capture = std::is_same_v<decltype(config), PwmPinReadConfig>;
             registryPwm.inputs = 0;
             const bool pair = id == 20008 || id == 20023 || id == 20024 || id == 20025 ||
                               id == 20026 || id == 20029 || id == 20030 || id == 20031;
             const unsigned count = pair ? 2 : 1;
             Root root{capture ? OperationSignature{count, 0} : OperationSignature{0, count}};
-            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), entries.data(), entries.size(), &root, 1)) << id;
+            ASSERT_TRUE(interpreter.Load(&image, sizeof(image), {&id, 1}, entries.data(), entries.size(), &root, 1)) << id;
             EXPECT_EQ(capture ? 1u : 0u, registryPwm.inputs) << id;
             EXPECT_EQ(capture ? 0u : 1u, interpreter.InstanceCount()) << id;
             interpreter.Clear();
