@@ -17,7 +17,7 @@ namespace
 		tick_t GetTicksPerSecond() override { return 1000; }
 		void ScheduleCallBack(tick_t tick) override { next = tick; }
 		void Interrupt(tick_t tick) { now = tick; ReturnCallBack(); }
-		size_t Pending() const { return _taskMap.size(); }
+		size_t Pending() const { return PendingTaskCount(); }
 	};
 
 	class Source
