@@ -1,4 +1,6 @@
 #include "gtest/gtest.h"
+#include "gmock/gmock.h"
+#include "MockDigitalService.h"
 #include "Operations/EmbeddedIOOperationRegistry.h"
 
 using namespace EmbeddedIOServices;
@@ -99,5 +101,82 @@ namespace
         EXPECT_FALSE(a.Load(&image, sizeof(image), noServices.data(), noServices.size(), &root, 1));
         image.config = {0, 8, 57};
         EXPECT_FALSE(a.Load(&image, sizeof(image), noServices.data(), noServices.size(), &root, 1));
+    }
+}
+
+namespace
+{
+    struct Timer final : ITimerService
+    {
+        tick_t now = 10;
+        tick_t GetTick() override { return now; }
+        tick_t GetTicksPerSecond() override { return 1000; }
+        void ScheduleCallBack(tick_t) override { ADD_FAILURE(); }
+    };
+
+    Timer timer;
+    Timer otherTimer;
+    testing::StrictMock<MockDigitalService> digital;
+    constexpr ITimerService *timerService = &timer;
+    constexpr IDigitalService *digitalService = &digital;
+    using Services = EmbeddedIOOperationServices<&a, timerService, digitalService>;
+    static_assert(std::is_empty_v<Operation_GetTick<Services::TimerService>>);
+    static_assert(!Binding::Persistent<Operation_DigitalPinWrite<Services::DigitalService>>);
+
+    // Either missing dependency must omit the recorder without leaving a hole.
+    constexpr auto selected = MakeOperations(
+        Bind<Operation_DigitalPinRead, digitalService>(20002),
+        Bind<Operation_DigitalPinInterruptRecord, NoService<IDigitalService>, timerService>(20003),
+        Bind<Operation_DigitalPinInterruptRecord, digitalService, NoService<ITimerService>>(20003),
+        Bind<Operation_DigitalPinInterruptRecord, digitalService, timerService>(20003),
+        Bind<Operation_GetTick, timerService>(20009));
+    static_assert(selected.size() == 3);
+    static_assert(selected[0].Id == 20002 && selected[1].Id == 20003 && selected[2].Id == 20009);
+    static_assert(!selected[0].Persistent && !selected[0].Rebind);
+    static_assert(selected[1].Persistent && selected[1].PayloadSize == sizeof(Operation_DigitalPinInterruptRecordConfig));
+    static_assert(MakeOperations(Bind<Operation_GetTick, NoService<ITimerService>>(20009)).empty());
+
+    TEST(OperationRegistryTests, NestedTimerBindingsUseTheirOwnInterpreter)
+    {
+        static constexpr ITimerService *secondTimer = &otherTimer;
+        using Other = EmbeddedIOOperationServices<&b, secondTimer>;
+        constexpr auto entries = IO::Operations<Services>();
+        constexpr auto otherEntries = IO::Operations<Other>();
+        constexpr auto none = IO::Operations<EmbeddedIOOperationServices<&a>>();
+        static_assert(none.size() == 4);
+        const Instruction tick{20009, 8};
+        const Instruction missing{20002, 12};
+        Root root{{1, 0}};
+        otherTimer.now = timer.now + 50;
+        ASSERT_TRUE(a.Load(&tick, sizeof(tick), entries.data(), entries.size(), &root, 1));
+        ASSERT_TRUE(b.Load(&tick, sizeof(tick), otherEntries.data(), otherEntries.size(), &root, 1));
+        Operation<&a> tickA{&tick};
+        Operation<&b> tickB{&tick};
+        EXPECT_EQ(timer.now, tickA.Execute<tick_t>());
+        EXPECT_EQ(otherTimer.now, tickB.Execute<tick_t>());
+        EXPECT_EQ(0u, a.InstanceCount());
+        EXPECT_EQ(0u, b.InstanceCount());
+
+        // Both interpreters execute the same child address with different timers.
+        const struct
+        {
+            Instruction interval;
+            Operation_IntervalConfig config;
+            Instruction child;
+        } nested{{20014, 20}, {0}, tick};
+        ASSERT_TRUE(a.Load(&nested, sizeof(nested), entries.data(), entries.size(), &root, 1));
+        ASSERT_TRUE(b.Load(&nested, sizeof(nested), otherEntries.data(), otherEntries.size(), &root, 1));
+        EXPECT_EQ(timer.now, Operation<&a>{root.Address}.Execute<tick_t>());
+        EXPECT_EQ(otherTimer.now, Operation<&b>{root.Address}.Execute<tick_t>());
+        EXPECT_FALSE(a.Override(&nested.interval, &nested.config, sizeof(nested.config)));
+
+        struct Input
+        {
+            Instruction instruction;
+            Operation_DigitalPinReadConfig config;
+        } input{missing, {1, 0, 0}};
+        EXPECT_FALSE(b.Load(&input, sizeof(input), otherEntries.data(), otherEntries.size(), &root, 1));
+        a.Clear();
+        b.Clear();
     }
 }
