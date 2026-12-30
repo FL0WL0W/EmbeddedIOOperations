@@ -49,7 +49,8 @@ namespace EmbeddedIOOperations::IO
             Bind<Operation_DutyCyclePinRead, Services::PwmService>(20004),
             Bind<Operation_FrequencyPinRead, Services::PwmService>(20005),
             Bind<Operation_PulseWidthPinRead, Services::PwmService>(20006),
-            Bind<Operation_DigitalPinWrite, Services::DigitalService>(20007),
+            Bind<Operation_DigitalPinWrite, Services::DigitalService>(
+                Operation_DigitalPinWrite<Services::DigitalService>::Id),
             Bind<Operation_PwmPinWritePeriodAndPulseWidth, Services::PwmService>(20008),
             Bind<Operation_GetTick, Services::TimerService>(20009),
             Bind<Operation_SecondsToTicks, Services::TimerService>(20010),

@@ -16,6 +16,8 @@ namespace EmbeddedIOOperations
     struct Operation_DigitalPinWrite
         : OperationArchitecture::ConfiguredOperation<Operation_DigitalPinWriteConfig>
     {
+        static constexpr uint32_t Id = 20007;
+
         void Initialize()
         {
             const auto &pin = Configuration();
