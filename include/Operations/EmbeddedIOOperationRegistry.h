@@ -8,6 +8,7 @@
 #include "Operations/Operation_CANParseData.h"
 #include "Operations/Operation_CANReadData.h"
 #include "Operations/Operation_CANWriteData.h"
+#include "Operations/Operation_CreateISOTPService.h"
 #include "Operations/Operation_DigitalPinInterruptRecord.h"
 #include "Operations/Operation_DigitalPinRead.h"
 #include "Operations/Operation_DigitalPinWrite.h"
@@ -73,7 +74,8 @@ namespace EmbeddedIOOperations::IO
             Bind<Operation_PwmPinReadPeriodAndDutyCycle, Services::PwmService>(20029),
             Bind<Operation_PwmPinWritePeriodAndDutyCycle, Services::PwmService>(20030),
             Bind<Operation_PwmPinReadPeriodAndPulseWidth, Services::PwmService>(20031),
-            Bind<Operation_HBridgeWrite, Services::DigitalService, Services::PwmService>(20032)
+            Bind<Operation_HBridgeWrite, Services::DigitalService, Services::PwmService>(20032),
+            Bind<Operation_CreateISOTPService, Services::CANService, Services::TimerService, Services::Registry>(20033)
         );
     }
 }

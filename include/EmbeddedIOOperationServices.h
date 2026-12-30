@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Operations/Interpreter.h"
+#include "ServiceRegistry.h"
 #include "IAnalogService.h"
 #include "ICANService.h"
 #include "IDigitalService.h"
@@ -14,15 +15,20 @@ namespace EmbeddedIOOperations
     template<class Interface>
     inline constexpr Interface *NoService = nullptr;
 
+    template<OperationArchitecture::Interpreter *interpreter>
+    inline ServiceRegistry DefaultServiceRegistry;
+
     template<
         OperationArchitecture::Interpreter *interpreter,
         EmbeddedIOServices::ITimerService *const &timerService = NoService<EmbeddedIOServices::ITimerService>,
         EmbeddedIOServices::IDigitalService *const &digitalService = NoService<EmbeddedIOServices::IDigitalService>,
         EmbeddedIOServices::IAnalogService *const &analogService = NoService<EmbeddedIOServices::IAnalogService>,
         EmbeddedIOServices::ICANService *const &canService = NoService<EmbeddedIOServices::ICANService>,
-        EmbeddedIOServices::IPwmService *const &pwmService = NoService<EmbeddedIOServices::IPwmService>>
+        EmbeddedIOServices::IPwmService *const &pwmService = NoService<EmbeddedIOServices::IPwmService>,
+        ServiceRegistry *registry = &DefaultServiceRegistry<interpreter>>
     struct EmbeddedIOOperationServices
     {
+        static constexpr ServiceRegistry *Registry = registry;
         static constexpr OperationArchitecture::Interpreter *Interpreter = interpreter;
         static constexpr EmbeddedIOServices::ITimerService *const &TimerService = timerService;
         static constexpr EmbeddedIOServices::IDigitalService *const &DigitalService = digitalService;
