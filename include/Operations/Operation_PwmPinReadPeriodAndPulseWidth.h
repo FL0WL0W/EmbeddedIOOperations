@@ -12,7 +12,7 @@ namespace EmbeddedIOOperations
         {
             float period;
             float pulseWidth;
-            PwmService->ReadPeriodAndPulseWidth(this->Configuration().Pin, period, pulseWidth);
+            PwmService->ReadPeriodAndPulseWidth(this->_config.Pin, period, pulseWidth);
             return {period, pulseWidth};
         }
     };

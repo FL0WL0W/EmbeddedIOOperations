@@ -117,8 +117,8 @@ namespace
                 const uint8_t flags = zero | (disabled << 4) | 0x88U;
                 digitalService = &digital;
                 pwmService = &pwm;
-                const Bridge::Config config{7, 8, 9, 1000.0f, flags};
-                Bridge operation(&config);
+                const Operation_HBridgeWriteConfig config{7, 8, 9, 1000.0f, flags};
+                Bridge operation(config);
                 operation.Initialize();
                 ASSERT_EQ(trace.events.size(), 1U);
                 ExpectEvent(trace, 0, Action::InitPwm, 7, 0.0f);
@@ -146,10 +146,10 @@ namespace
         Pwm pwm(trace);
         digitalService = &digital;
         pwmService = &pwm;
-        const Bridge::Config config{7, 8, 9, 1000.0f,
+        const Operation_HBridgeWriteConfig config{7, 8, 9, 1000.0f,
             Bridge::DisabledDirection2High | Bridge::DisabledPwmHigh};
-        Bridge operation(&config);
-        ASSERT_TRUE(operation.Valid());
+        Bridge operation(config);
+        ASSERT_TRUE(Bind<Bridge>(1).ValidateConfig({0, sizeof(Instruction) + sizeof(config)}));
         EXPECT_TRUE(trace.events.empty());
         operation.Initialize();
         ASSERT_EQ(trace.events.size(), 1U);
@@ -179,10 +179,10 @@ namespace
             Pwm pwm(trace);
             digitalService = &digital;
             pwmService = &pwm;
-            const Bridge::Config config{7, 8, 9, 1000.0f,
+            const Operation_HBridgeWriteConfig config{7, 8, 9, 1000.0f,
                 Bridge::ZeroDirection1High | Bridge::ZeroPwmHigh
                 | Bridge::DisabledDirection2High};
-            Bridge operation(&config);
+            Bridge operation(config);
             operation.Initialize();
             ASSERT_EQ(trace.events.size(), 1U);
             const float duty = command == 2 ? std::numeric_limits<float>::quiet_NaN() : 0.0f;
@@ -202,8 +202,8 @@ namespace
         Pwm pwm(trace);
         digitalService = &digital;
         pwmService = &pwm;
-        const Bridge::Config config{7, 8, 9, 1000.0f, 0};
-        Bridge operation(&config);
+        const Operation_HBridgeWriteConfig config{7, 8, 9, 1000.0f, 0};
+        Bridge operation(config);
         operation.Initialize();
         operation.Execute(0.5f, true);
         trace.events.clear();
@@ -230,8 +230,8 @@ namespace
         Pwm pwm(trace);
         digitalService = &digital;
         pwmService = &pwm;
-        const Bridge::Config config{7, 8, 9, 1000.0f, 0};
-        Bridge operation(&config);
+        const Operation_HBridgeWriteConfig config{7, 8, 9, 1000.0f, 0};
+        Bridge operation(config);
         operation.Initialize();
         operation.Execute(0.25f, true);
         trace.events.clear();
@@ -254,10 +254,10 @@ namespace
         Pwm pwm(trace);
         digitalService = &digital;
         pwmService = &pwm;
-        const Bridge::Config config{7, 8, 9, 1000.0f,
+        const Operation_HBridgeWriteConfig config{7, 8, 9, 1000.0f,
             Bridge::ZeroDirection1High | Bridge::ZeroDirection2High
             | Bridge::ZeroPwmHigh | Bridge::DisabledDirection2High};
-        Bridge operation(&config);
+        Bridge operation(config);
         operation.Initialize();
         for (float invalid : {1.1f, -1.1f, std::numeric_limits<float>::infinity(),
                               -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
@@ -289,8 +289,8 @@ namespace
         });
         digitalService = &digitalRouter;
         pwmService = &pwmRouter;
-        const Bridge::Config config{999, 215, 216, 1000.0f, 0};
-        Bridge operation(&config);
+        const Operation_HBridgeWriteConfig config{999, 215, 216, 1000.0f, 0};
+        Bridge operation(config);
         operation.Initialize();
         operation.Execute(-0.5f, true);
         EXPECT_EQ(trace.directions, 2U);
@@ -316,7 +316,7 @@ namespace
         struct Image
         {
             Instruction instruction;
-            Bridge::Config config;
+            Operation_HBridgeWriteConfig config;
         };
         static_assert(sizeof(Image) == 20);
         static constexpr uint32_t id = 20032;

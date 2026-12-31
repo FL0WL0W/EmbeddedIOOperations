@@ -7,16 +7,15 @@ namespace EmbeddedIOOperations
 {
 	void Operation_CANParseData::Execute(Variable **variables)
 	{
-		const auto &config = Configuration();
-		const auto *fields = config.Fields();
-		const CANData_t data = *variables[config.Count];
+		const auto *fields = _config.Fields();
+		const CANData_t data = *variables[_config.Count];
 		uint64_t dataAsInt = data.Data[0];
 		for(int i = 1; i < 8; i++)
 		{
 			dataAsInt <<= 8;
 			dataAsInt |= data.Data[i];
 		}
-		for(uint8_t i = 0; i < config.Count; i++)
+		for(uint8_t i = 0; i < _config.Count; i++)
 		{
 			const uint64_t rawValue = (dataAsInt >> (64 - (fields[i].BitLocation + fields[i].BitLength))) & (0xFFFFFFFFFFFFFFFF >> (64 - fields[i].BitLength));
 			if(fields[i].CastToBool)

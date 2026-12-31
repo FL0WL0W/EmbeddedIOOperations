@@ -11,10 +11,11 @@ namespace
 	class Timer final : public ITimerService
 	{
 	public:
+		unsigned frequencyQueries = 0;
 		tick_t now = 0;
 		tick_t next = 0;
 		tick_t GetTick() override { return now; }
-		tick_t GetTicksPerSecond() override { return 1000; }
+		tick_t GetTicksPerSecond() override { ++frequencyQueries; return 1000; }
 		void ScheduleCallBack(tick_t tick) override { next = tick; }
 		void Interrupt(tick_t tick) { now = tick; ReturnCallBack(); }
 		size_t Pending() const { return PendingTaskCount(); }
@@ -39,7 +40,7 @@ namespace
         static constexpr auto entry = Bind<Source>(5);
         struct
         {
-            Recorder::Config config;
+            Operation_RecordConfig<&interpreter> config;
             Instruction source{0, 4};
         } image;
 
@@ -57,8 +58,8 @@ namespace
 	TEST_F(Operation_RecordTests, ConfigAndSampleOnExecute)
 	{
 		image.config = {0, 8, 0};
-		Recorder recorder(&image.config, frames);
-		ASSERT_TRUE(recorder.Valid());
+		Recorder recorder(image.config, frames);
+		ASSERT_TRUE(recorder.Validate());
 		ASSERT_TRUE(recorder.Initialize());
 		timer.Interrupt(10);
 		auto record = recorder.Execute();
@@ -77,8 +78,8 @@ namespace
 	{
 		{
 			image.config = {0.010F, 3, 0};
-			Recorder recorder(&image.config, frames);
-			ASSERT_TRUE(recorder.Valid());
+			Recorder recorder(image.config, frames);
+			ASSERT_TRUE(recorder.Validate());
 			ASSERT_TRUE(recorder.Initialize());
 			timer.Interrupt(0);
 			EXPECT_EQ(10u, timer.next);
@@ -105,8 +106,8 @@ namespace
 	TEST_F(Operation_RecordTests, ReadsThePeriodFromTheBoundConfig)
 	{
 		image.config = {0.010F, 4, 0};
-		Recorder recorder(&image.config, frames);
-		ASSERT_TRUE(recorder.Valid());
+		Recorder recorder(image.config, frames);
+		ASSERT_TRUE(recorder.Validate());
 		ASSERT_TRUE(recorder.Initialize());
 		timer.Interrupt(0);
 		EXPECT_EQ(10u, timer.next);
@@ -129,8 +130,8 @@ namespace
 	{
 		{
 			image.config = {0.010F, 8, 0};
-			Recorder recorder(&image.config, frames);
-			ASSERT_TRUE(recorder.Valid());
+			Recorder recorder(image.config, frames);
+			ASSERT_TRUE(recorder.Validate());
 			ASSERT_TRUE(recorder.Initialize());
 			timer.Interrupt(21);
 			EXPECT_EQ(30u, timer.next);
@@ -159,8 +160,8 @@ namespace
 		fillQueue();
 		{
 			image.config = {0.010F, 4, 0};
-			Recorder recorder(&image.config, frames);
-			ASSERT_TRUE(recorder.Valid());
+			Recorder recorder(image.config, frames);
+			ASSERT_TRUE(recorder.Validate());
 			ASSERT_TRUE(recorder.Initialize());
 			timer.Interrupt(0);
 			EXPECT_EQ(0u, recorder.Execute().Last);
@@ -181,8 +182,8 @@ namespace
 		timer.now = 0xfffffff0u;
 		{
 			image.config = {0.010F, 8, 0};
-			Recorder recorder(&image.config, frames);
-			ASSERT_TRUE(recorder.Valid());
+			Recorder recorder(image.config, frames);
+			ASSERT_TRUE(recorder.Validate());
 			ASSERT_TRUE(recorder.Initialize());
 			timer.Interrupt(0xfffffffau);
 			EXPECT_EQ(4u, timer.next);
@@ -194,37 +195,53 @@ namespace
 		}
 		{
 			image.config = {0.010F, 8, 0};
-			Recorder unused(&image.config, frames);
-			ASSERT_TRUE(unused.Valid());
+			Recorder unused(image.config, frames);
+			ASSERT_TRUE(unused.Validate());
 			ASSERT_TRUE(unused.Initialize());
 		}
 		timer.Interrupt(14);
 		EXPECT_EQ(0u, timer.Pending());
 	}
 
-	TEST_F(Operation_RecordTests, ValidatesConfigAndTimerRangeBeforeAllocatingOrScheduling)
-	{
-		{
-			image.config = {0.01f, 0, 0};
-			Recorder recorder(&image.config, frames);
-			EXPECT_FALSE(recorder.Valid());
-			image.config = {-1.0f, 4, 0};
-			EXPECT_FALSE(recorder.Valid());
-			image.config = {5000000.0f, 4, 0};
-			EXPECT_TRUE(image.config.Valid());
-			EXPECT_FALSE(recorder.Valid());
-			image.config = {0.01f, 4, 0};
-			ASSERT_TRUE(recorder.Valid());
-			EXPECT_EQ(nullptr, recorder.Execute().Frames);
-			timer.Interrupt(0);
-			EXPECT_EQ(0u, timer.Pending());
-			ASSERT_TRUE(recorder.Initialize());
-			timer.Interrupt(0);
-			EXPECT_NE(nullptr, recorder.Execute().Frames);
-			EXPECT_EQ(10u, timer.next);
-		}
-		timer.Interrupt(10);
-		EXPECT_EQ(0u, timer.Pending());
-		EXPECT_EQ(0u, Source::samples);
-	}
+	TEST_F(Operation_RecordTests, ConfigErrorsSkipTimerChecksAndRuntimeFailureSkipsSetup)
+    {
+        static constexpr auto entries = MakeOperations(Bind<Recorder>(1), entry);
+        static constexpr uint32_t ids[] = {1, 5};
+        struct
+        {
+            Instruction header{0, 16};
+            Operation_RecordConfig<&interpreter> config;
+            Instruction source{1, 4};
+        } tune;
+        Root root{{1, 0}};
+        auto load = [&] {
+            return interpreter.Load(&tune, sizeof(tune), {ids, 2}, entries.data(), entries.size(), &root, 1);
+        };
+        tune.config = {0.01f, 0, 0};
+        EXPECT_FALSE(load());
+        tune.config = {-1.0f, 4, 0};
+        EXPECT_FALSE(load());
+        tune.config = {0.01f, 4, 0};
+        tune.source = {1, 8};
+        EXPECT_FALSE(load());
+        EXPECT_EQ(0u, timer.frequencyQueries);
+
+        tune.source = {1, 4};
+        tune.config.Period = 5000000.0f;
+        EXPECT_FALSE(load());
+        EXPECT_EQ(1u, timer.frequencyQueries);
+        EXPECT_EQ(0u, interpreter.InstanceCount());
+        EXPECT_EQ(0u, timer.Pending());
+        EXPECT_EQ(nullptr, root.Address);
+
+        tune.config.Period = 0.01f;
+        ASSERT_TRUE(load());
+        timer.Interrupt(0);
+        EXPECT_EQ(10u, timer.next);
+        EXPECT_EQ(0u, Source::samples);
+        interpreter.Clear();
+        timer.Interrupt(10);
+        EXPECT_EQ(0u, timer.Pending());
+        EXPECT_EQ(0u, Source::samples);
+    }
 }

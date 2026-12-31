@@ -12,7 +12,7 @@ namespace EmbeddedIOOperations
         {
             float frequency;
             float dutyCycle;
-            PwmService->ReadFrequencyAndDuty(this->Configuration().Pin, frequency, dutyCycle);
+            PwmService->ReadFrequencyAndDuty(this->_config.Pin, frequency, dutyCycle);
             return {frequency, dutyCycle};
         }
     };

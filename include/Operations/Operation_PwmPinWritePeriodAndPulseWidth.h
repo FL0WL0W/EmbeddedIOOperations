@@ -13,24 +13,28 @@ namespace EmbeddedIOOperations
 
     template<EmbeddedIOServices::IPwmService *const &PwmService>
     class Operation_PwmPinWritePeriodAndPulseWidth
-        : public OperationArchitecture::ConfiguredOperation<Operation_PwmPinWritePeriodAndPulseWidthConfig>
     {
+    public:
+        const Operation_PwmPinWritePeriodAndPulseWidthConfig &_config;
+
+        explicit Operation_PwmPinWritePeriodAndPulseWidth(const Operation_PwmPinWritePeriodAndPulseWidthConfig &config) : _config(config) { }
+
+    private:
         bool _initialized = false;
 
     public:
         void Execute(float period, float pulseWidth)
         {
-            const auto &config = Configuration();
             if (!std::isfinite(period) || period <= 0.0f ||
                 !std::isfinite(pulseWidth) || pulseWidth < 0.0f || pulseWidth > period)
                 return;
             if (!_initialized)
             {
-                PwmService->InitOutput(config.Pin, period, pulseWidth);
+                PwmService->InitOutput(_config.Pin, period, pulseWidth);
                 _initialized = true;
             }
             else
-                PwmService->WritePeriodAndPulseWidth(config.Pin, period, pulseWidth);
+                PwmService->WritePeriodAndPulseWidth(_config.Pin, period, pulseWidth);
         }
     };
 }

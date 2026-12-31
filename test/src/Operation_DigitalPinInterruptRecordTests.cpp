@@ -18,7 +18,7 @@ namespace UnitTests
 		inline static IDigitalService *digitalService;
 		inline static ITimerService *timerService;
 		using Recorder = Operation_DigitalPinInterruptRecord<digitalService, timerService>;
-		Recorder::Config _config{1, 0, 0, 8, 0};
+		Operation_DigitalPinInterruptRecordConfig _config{1, 0, 0, 8, 0};
 		digital_interrupt_callback_t _callBack;
 		Frame<bool> frames[8];
 		std::unique_ptr<Recorder> _operation;
@@ -30,15 +30,15 @@ namespace UnitTests
 			EXPECT_CALL(_timerService, GetTicksPerSecond()).WillOnce(Return(1000));
 			EXPECT_CALL(_digitalService, AttachInterrupt(1, Ref(*timerService), _)).WillOnce(SaveArg<2>(&_callBack));
 			EXPECT_CALL(_digitalService, DetachInterrupt(1));
-			_operation = std::make_unique<Recorder>(&_config, frames);
-			ASSERT_TRUE(_operation->Valid());
+			_operation = std::make_unique<Recorder>(_config, frames);
+			ASSERT_TRUE(_config.Validate());
 			ASSERT_TRUE(_operation->Initialize());
 		}
 	};
 
 	TEST_F(Operation_DigitalPinInterruptRecordTests, ConfigsAreCorrect)
 	{
-		static_assert(sizeof(Recorder::Config) == 8);
+		static_assert(sizeof(Operation_DigitalPinInterruptRecordConfig) == 8);
 		const auto record = _operation->Execute();
 		EXPECT_EQ(8, record.Length);
 		EXPECT_EQ(1000u, record.TicksPerSecond);

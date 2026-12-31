@@ -7,11 +7,10 @@ namespace EmbeddedIOOperations
 {
 	void Operation_CANPackData::Execute(Variable **variables)
 	{
-		const auto &config = Configuration();
-		const auto *fields = config.Fields();
+		const auto *fields = _config.Fields();
 		uint64_t dataAsInt = 0;
-		for (auto byte : config.Base.Data) dataAsInt = (dataAsInt << 8) | byte;
-		for(uint8_t i = 0; i < config.Count; i++)
+		for (auto byte : _config.Base.Data) dataAsInt = (dataAsInt << 8) | byte;
+		for(uint8_t i = 0; i < _config.Count; i++)
 		{
 			if(variables[i+1] == nullptr || variables[i+1]->Type == VOID)
 				continue;

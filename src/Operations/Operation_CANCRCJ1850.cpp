@@ -24,12 +24,11 @@ namespace EmbeddedIOOperations
 
 	void Operation_CANCRCJ1850::Execute(Variable **variables)
 	{
-		const auto &config = Configuration();
 		CANData_t data = *variables[0];
 
 		// Start is a bit offset. An unaligned byte spans two frame bytes.
 		uint8_t crc = 0xFF;
-		for(uint8_t i = config.Start; i < config.Start + config.Length; i+=8)
+		for(uint8_t i = _config.Start; i < _config.Start + _config.Length; i+=8)
 		{
 			const uint8_t byteIndex = i / 8;
 			const uint8_t bitIndex = i % 8;
@@ -38,8 +37,8 @@ namespace EmbeddedIOOperations
 		}
 
 		// Preserve the bits on either side of the checksum.
-		const uint8_t crcByteIndex = config.Offset / 8;
-		const uint8_t crcBitIndex = config.Offset % 8;
+		const uint8_t crcByteIndex = _config.Offset / 8;
+		const uint8_t crcBitIndex = _config.Offset % 8;
 		if(crcBitIndex == 0)
 		{
 			data.Data[crcByteIndex] = crc;

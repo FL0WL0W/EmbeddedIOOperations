@@ -16,7 +16,7 @@ namespace UnitTests
         MockPwmService _pwmService;
         inline static IPwmService *pwmService;
         using Op = Operation_PulseWidthPinRead<pwmService>;
-        const Op::Config config{1, 2};
+        const PwmPinReadConfig config{1, 2};
         Instance<Op> _operation{&config};
 
         void SetUp() override
@@ -31,8 +31,9 @@ namespace UnitTests
     {
         constexpr auto binding = Bind<Op>(1);
         EXPECT_FALSE(binding.Persistent);
-        EXPECT_EQ((OperationSignature{1, 0}), binding.Validate({&config, 4}));
-        EXPECT_EQ(OperationSignature::Invalid(), binding.Validate({&config, 0}));
+        ASSERT_TRUE(binding.ValidateConfig({0, sizeof(Instruction) + 4}));
+        EXPECT_EQ((OperationSignature{1, 0}), binding.OperationSignature({0, sizeof(Instruction) + 4}));
+        EXPECT_FALSE(binding.ValidateConfig({0, sizeof(Instruction)}));
     }
 
     TEST_F(Operation_PulseWidthPinReadTests, WhenGettingValue_ThenCorrectValueIsReturned)

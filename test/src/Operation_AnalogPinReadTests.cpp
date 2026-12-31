@@ -16,7 +16,7 @@ namespace UnitTests
         MockAnalogService _analogService;
         inline static IAnalogService *analogService;
         using Op = Operation_AnalogPinRead<analogService>;
-        const Op::Config config{1, 0, 0};
+        const Operation_AnalogPinReadConfig config{1, 0, 0};
         Instance<Op> _operation{&config};
 
         void SetUp() override
@@ -31,8 +31,9 @@ namespace UnitTests
     {
         constexpr auto binding = Bind<Op>(1);
         EXPECT_FALSE(binding.Persistent);
-        EXPECT_EQ((OperationSignature{1, 0}), binding.Validate({&config, 4}));
-        EXPECT_EQ(OperationSignature::Invalid(), binding.Validate({&config, 0}));
+        ASSERT_TRUE(binding.ValidateConfig({0, sizeof(Instruction) + 4}));
+        EXPECT_EQ((OperationSignature{1, 0}), binding.OperationSignature({0, sizeof(Instruction) + 4}));
+        EXPECT_FALSE(binding.ValidateConfig({0, sizeof(Instruction)}));
     }
 
     TEST_F(Operation_AnalogPinReadTests, WhenGettingValue_ThenCorrectValueIsReturned)

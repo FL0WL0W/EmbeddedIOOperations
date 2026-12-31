@@ -1,32 +1,40 @@
 #pragma once
 
 #include "Operations/Binding.h"
+#include <cmath>
 #include "Record.h"
 #include <atomic>
 #include <memory>
 
 namespace EmbeddedIOOperations
 {
+    template<const OperationArchitecture::Interpreter *Owner>
     struct Operation_RecordConfig
     {
         float Period;
         uint16_t Length;
         uint16_t Reserved;
 
-        bool Valid() const { return Length && Period >= 0; }
-
-        template<const OperationArchitecture::Interpreter *Owner>
         OperationArchitecture::Operation<Owner> SampleOperation() const
         {
-            return {reinterpret_cast<const OperationArchitecture::Instruction *>(this + 1)};
+            return {OperationArchitecture::Data<OperationArchitecture::Instruction>(this)};
+        }
+
+        bool Validate(size_t size) const
+        {
+            if (!Length || !std::isfinite(Period) || Period < 0) return false;
+            const auto child = SampleOperation();
+            return child.Validate({1, 0}) && sizeof(*this) + child.Address->Size() == size;
         }
     };
 
     template<typename state_t, EmbeddedIOServices::ITimerService *const &TimerService,
-             OperationArchitecture::Interpreter *const &Interpreter>
+             OperationArchitecture::Interpreter *const &Owner>
     class Operation_Record
-        : public OperationArchitecture::ConfiguredOperation<Operation_RecordConfig>
     {
+    public:
+        const Operation_RecordConfig<Owner> &_config;
+
     protected:
         Record<state_t> _record;
 
@@ -41,7 +49,7 @@ namespace EmbeddedIOOperations
 
         EmbeddedIOServices::tick_t PeriodTicks() const
         {
-            return static_cast<EmbeddedIOServices::tick_t>(Configuration().Period * _record.TicksPerSecond);
+            return static_cast<EmbeddedIOServices::tick_t>(_config.Period * _record.TicksPerSecond);
         }
 
         void StartSampling(EmbeddedIOServices::tick_t period)
@@ -77,31 +85,28 @@ namespace EmbeddedIOOperations
         }
 
     public:
-        static constexpr OperationArchitecture::OperationSignature ChildSignature{1, 0};
-
-        bool Valid() const
+        bool Validate() const
         {
-            return Configuration().Valid() &&
-                   Configuration().Period * TimerService->GetTicksPerSecond() < 4294967296.0f;
+            return _record.Frames && _config.Period * TimerService->GetTicksPerSecond() < 4294967296.0f;
         }
 
         static void *Create(OperationArchitecture::StateArena &arena, const void *data)
         {
-            const auto *config = static_cast<const Config *>(data);
-            auto *frames = arena.Array<Frame<state_t>>(config->Length);
+            const auto &config = *static_cast<const Operation_RecordConfig<Owner> *>(data);
+            auto *frames = arena.Array<Frame<state_t>>(config.Length);
             return arena.Create<Operation_Record>(config, frames);
         }
 
-        Operation_Record(const Config *config, Frame<state_t> *frames) : ConfiguredOperation(config)
+        Operation_Record(const Operation_RecordConfig<Owner> &config, Frame<state_t> *frames) : _config(config)
         {
             _record.Frames = frames;
         }
 
         bool Initialize()
         {
+            if (!_config.SampleOperation().Initialize()) return false;
             _record.TicksPerSecond = TimerService->GetTicksPerSecond();
-            if (!_record.Frames) return false;
-            _record.Length = Configuration().Length;
+            _record.Length = _config.Length;
             const auto period = PeriodTicks();
             if (period) StartSampling(period);
             return true;
@@ -141,7 +146,7 @@ namespace EmbeddedIOOperations
         void Sample()
         {
             const frameindex_t last = (_record.Last + 1) % _record.Length;
-            _record.Frames[last].State = Configuration().template SampleOperation<Interpreter>().template Execute<state_t>();
+            _record.Frames[last].State = _config.SampleOperation().template Execute<state_t>();
             _record.Frames[last].Tick = TimerService->GetTick();
             _record.Frames[last].Valid = true;
             std::atomic_signal_fence(std::memory_order_release);
@@ -150,6 +155,6 @@ namespace EmbeddedIOOperations
     };
 
     template<EmbeddedIOServices::ITimerService *const &TimerService,
-             OperationArchitecture::Interpreter *const &Interpreter>
-    using Operation_RecordFloat = Operation_Record<float, TimerService, Interpreter>;
+             OperationArchitecture::Interpreter *const &Owner>
+    using Operation_RecordFloat = Operation_Record<float, TimerService, Owner>;
 }

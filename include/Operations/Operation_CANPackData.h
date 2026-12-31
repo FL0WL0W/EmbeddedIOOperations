@@ -21,11 +21,11 @@ namespace EmbeddedIOOperations
         uint8_t Count;
         uint8_t Reserved[3];
 
-        const Field *Fields() const { return reinterpret_cast<const Field *>(this + 1); }
+        const Field *Fields() const { return OperationArchitecture::Data<Field>(this); }
 
-        bool Valid(size_t bytes) const
+        bool Validate(size_t size) const
         {
-            if (bytes != sizeof(*this) + Count * sizeof(Field)) return false;
+            if (size != sizeof(*this) + Count * sizeof(Field)) return false;
             for (size_t i = 0; i < Count; ++i)
             {
                 const auto &field = Fields()[i];
@@ -36,11 +36,17 @@ namespace EmbeddedIOOperations
         }
     };
 
-    struct Operation_CANPackData : OperationArchitecture::ConfiguredOperation<Operation_CANPackDataConfig>
+    struct Operation_CANPackData
     {
-        using Field = Config::Field;
+        const Operation_CANPackDataConfig &_config;
 
-        OperationArchitecture::OperationSignature Signature() const { return {1, Configuration().Count}; }
+        using Field = Operation_CANPackDataConfig::Field;
+
+        OperationArchitecture::OperationSignature OperationSignature() const
+        {
+            return {1, _config.Count};
+        }
+
         void Execute(OperationArchitecture::Variable **variables);
     };
 }

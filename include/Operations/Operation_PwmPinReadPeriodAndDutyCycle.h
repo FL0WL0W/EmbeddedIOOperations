@@ -12,7 +12,7 @@ namespace EmbeddedIOOperations
         {
             float period;
             float dutyCycle;
-            PwmService->ReadPeriodAndDutyCycle(this->Configuration().Pin, period, dutyCycle);
+            PwmService->ReadPeriodAndDutyCycle(this->_config.Pin, period, dutyCycle);
             return {period, dutyCycle};
         }
     };

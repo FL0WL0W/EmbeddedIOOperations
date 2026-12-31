@@ -7,11 +7,12 @@ namespace EmbeddedIOOperations
 {
     template<EmbeddedIOServices::ICANService *const &CANService>
     struct Operation_CANWriteData
-        : OperationArchitecture::ConfiguredOperation<EmbeddedIOServices::CANIdentifier_t>
     {
+        const EmbeddedIOServices::CANIdentifier_t &_config;
+
         void Execute(EmbeddedIOServices::CANData_t data)
         {
-            CANService->Send(Configuration(), data, 8);
+            CANService->Send(_config, data, 8);
         }
     };
 }

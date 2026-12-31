@@ -14,24 +14,28 @@ namespace EmbeddedIOOperations
 
     template<EmbeddedIOServices::IPwmService *const &PwmService>
     class Operation_PwmPinWriteFrequency
-        : public OperationArchitecture::ConfiguredOperation<Operation_PwmPinWriteFrequencyConfig>
     {
+    public:
+        const Operation_PwmPinWriteFrequencyConfig &_config;
+
+        explicit Operation_PwmPinWriteFrequency(const Operation_PwmPinWriteFrequencyConfig &config) : _config(config) { }
+
+    private:
         bool _initialized = false;
 
     public:
         void Execute(float frequency)
         {
-            const auto &config = Configuration();
             if (!std::isfinite(frequency) || frequency <= 0.0f || !std::isfinite(1.0f / frequency) ||
-                !std::isfinite(config.DutyCycle) || config.DutyCycle < 0.0f || config.DutyCycle > 1.0f)
+                !std::isfinite(_config.DutyCycle) || _config.DutyCycle < 0.0f || _config.DutyCycle > 1.0f)
                 return;
             if (!_initialized)
             {
-                PwmService->InitOutput(config.Pin, 1.0f / frequency, config.DutyCycle / frequency);
+                PwmService->InitOutput(_config.Pin, 1.0f / frequency, _config.DutyCycle / frequency);
                 _initialized = true;
             }
             else
-                PwmService->WriteFrequency(config.Pin, frequency);
+                PwmService->WriteFrequency(_config.Pin, frequency);
         }
     };
 }

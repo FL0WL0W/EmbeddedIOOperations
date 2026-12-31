@@ -16,9 +16,9 @@ namespace UnitTests
         MockDigitalService _digitalService;
         inline static IDigitalService *digitalService;
         using Op = Operation_DigitalPinRead<digitalService>;
-        const Op::Config configUninverted{1, 0, 0};
+        const Operation_DigitalPinReadConfig configUninverted{1, 0, 0};
         Instance<Op> _operationUninverted{&configUninverted};
-        const Op::Config configInverted{2, 1, 0};
+        const Operation_DigitalPinReadConfig configInverted{2, 1, 0};
         Instance<Op> _operationInverted{&configInverted};
 
         void SetUp() override
@@ -35,8 +35,9 @@ namespace UnitTests
     {
         constexpr auto binding = Bind<Op>(1);
         EXPECT_FALSE(binding.Persistent);
-        EXPECT_EQ((OperationSignature{1, 0}), binding.Validate({&configUninverted, 4}));
-        EXPECT_EQ(OperationSignature::Invalid(), binding.Validate({&configUninverted, 0}));
+        ASSERT_TRUE(binding.ValidateConfig({0, sizeof(Instruction) + 4}));
+        EXPECT_EQ((OperationSignature{1, 0}), binding.OperationSignature({0, sizeof(Instruction) + 4}));
+        EXPECT_FALSE(binding.ValidateConfig({0, sizeof(Instruction)}));
     }
 
     TEST_F(Operation_DigitalPinReadTests, WhenGettingHighForUninverted_ThenTrueIsReturned)

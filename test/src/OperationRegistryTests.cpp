@@ -134,7 +134,7 @@ namespace
         Bind<Operation_GetTick, timerService>(20009));
     static_assert(selected.size() == 3);
     static_assert(selected[0].Id == 20002 && selected[1].Id == 20003 && selected[2].Id == 20009);
-    static_assert(!selected[0].Persistent && !selected[0].Rebind);
+    static_assert(!selected[0].Persistent);
     static_assert(selected[1].Persistent && selected[1].PayloadSize == sizeof(Operation_DigitalPinInterruptRecordConfig));
     static_assert(MakeOperations(Bind<Operation_GetTick, NoService<ITimerService>>(20009)).empty());
 
@@ -165,14 +165,13 @@ namespace
         const struct
         {
             Instruction interval;
-            Operation_IntervalConfig config;
+            Operation_IntervalConfig<&a> config;
             Instruction child;
         } nested{{1, 12}, {0}, tick};
         ASSERT_TRUE(a.Load(&nested, sizeof(nested), {ids, 2}, entries.data(), entries.size(), &root, 1));
         ASSERT_TRUE(b.Load(&nested, sizeof(nested), {ids, 2}, otherEntries.data(), otherEntries.size(), &root, 1));
         EXPECT_EQ(timer.now, Operation<&a>{root.Address}.Execute<tick_t>());
         EXPECT_EQ(otherTimer.now, Operation<&b>{root.Address}.Execute<tick_t>());
-        EXPECT_FALSE(a.Override(&nested.interval, &nested.config, sizeof(nested.config)));
 
         struct Input
         {

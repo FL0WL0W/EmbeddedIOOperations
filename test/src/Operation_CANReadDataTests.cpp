@@ -34,7 +34,7 @@ namespace
         struct
         {
             Instruction parent;
-            Reader::Config config;
+            Operation_CANReadDataConfig<&interpreter> config;
             Instruction nested;
         } image{{0, 12}, {{1,0}}, {1, 4}};
         Operation<&interpreter> operation{&image.parent};

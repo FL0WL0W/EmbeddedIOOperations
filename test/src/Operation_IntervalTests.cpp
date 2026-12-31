@@ -31,7 +31,7 @@ namespace
         struct Image
         {
             Instruction parent{0, 12};
-            Operation_IntervalConfig config;
+            Operation_IntervalConfig<&interpreter> config;
             Instruction nested{1, 4};
         };
         Image images[2];

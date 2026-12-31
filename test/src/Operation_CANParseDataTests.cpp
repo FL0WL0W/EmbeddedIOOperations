@@ -12,7 +12,7 @@ namespace UnitTests
 	protected:
 		struct Image
 		{
-			Operation_CANParseData::Config config;
+			Operation_CANParseDataConfig config;
 			Operation_CANParseData::Field fields[15];
 		};
 		static_assert(sizeof(Image) == 184);
@@ -43,9 +43,9 @@ namespace UnitTests
 	TEST_F(Operation_CANParseDataTests, ConfigsAreCorrect)
 	{
 		ASSERT_EQ(&_image.fields[0], _image.config.Fields());
-		ASSERT_TRUE(_operation.Valid(sizeof(_image)));
-		ASSERT_EQ((OperationSignature{15, 1}), _operation.Signature());
-		ASSERT_FALSE(_operation.Valid(sizeof(_image) - sizeof(_image.fields[0])));
+		ASSERT_TRUE(_image.config.Validate(sizeof(_image)));
+		ASSERT_EQ((OperationSignature{15, 1}), _operation.OperationSignature());
+		ASSERT_FALSE(_image.config.Validate(sizeof(_image) - sizeof(_image.fields[0])));
 	}
 
 	TEST_F(Operation_CANParseDataTests, ExecutingOperationParsesCANDataCorrectly)

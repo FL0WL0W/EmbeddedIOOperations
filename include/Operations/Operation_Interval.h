@@ -1,54 +1,65 @@
 #pragma once
 
 #include "Operations/Binding.h"
+#include <cmath>
 #include "ITimerService.h"
 
 namespace EmbeddedIOOperations
 {
+    template<const OperationArchitecture::Interpreter *Owner>
     struct Operation_IntervalConfig
     {
         float Period;
 
-        bool Valid() const { return Period >= 0; }
-
-        template<const OperationArchitecture::Interpreter *Owner>
         OperationArchitecture::Operation<Owner> Operation() const
         {
-            return {reinterpret_cast<const OperationArchitecture::Instruction *>(this + 1)};
+            return {OperationArchitecture::Data<OperationArchitecture::Instruction>(this)};
+        }
+
+        bool Validate(size_t size) const
+        {
+            if (!std::isfinite(Period) || Period < 0) return false;
+            const auto child = Operation();
+            return child.Validate() && sizeof(*this) + child.Address->Size() == size;
         }
     };
 
     template<EmbeddedIOServices::ITimerService *const &TimerService,
-             OperationArchitecture::Interpreter *const &Interpreter>
+             OperationArchitecture::Interpreter *const &Owner>
     class Operation_Interval
-        : public OperationArchitecture::ConfiguredOperation<Operation_IntervalConfig>
     {
+    public:
+        const Operation_IntervalConfig<Owner> &_config;
+
     protected:
         EmbeddedIOServices::tick_t _lastDeadline = 0;
 
         EmbeddedIOServices::tick_t IntervalTicks() const
         {
             return static_cast<EmbeddedIOServices::tick_t>(
-                Configuration().Period * TimerService->GetTicksPerSecond());
+                _config.Period * TimerService->GetTicksPerSecond());
         }
 
     public:
-        static constexpr OperationArchitecture::OperationEntry::Forward ChildSignature{};
-
-        bool Valid() const
+        bool Validate() const
         {
-            return Configuration().Valid() &&
-                   Configuration().Period * TimerService->GetTicksPerSecond() < 4294967296.0f;
+            return _config.Period * TimerService->GetTicksPerSecond() < 4294967296.0f;
         }
 
-        explicit Operation_Interval(const Config *config) :
-            ConfiguredOperation(config)
+        OperationArchitecture::OperationSignature OperationSignature() const
+        {
+            return _config.Operation().OperationSignature();
+        }
+
+        explicit Operation_Interval(const Operation_IntervalConfig<Owner> &config) :
+            _config(config)
         { }
 
-        void Initialize()
+        bool Initialize()
         {
+            if (!_config.Operation().Initialize()) return false;
             const auto interval = IntervalTicks();
-            if (!interval) return;
+            if (!interval) return true;
 
             // Anchor deadlines to tick zero, even when the tune loads mid-period.
             // A deadline exactly at load time is due on the first execution.
@@ -57,6 +68,7 @@ namespace EmbeddedIOOperations
             const auto phase = interval / 2;
             _lastDeadline = tick - position + phase;
             if (position <= phase) _lastDeadline -= interval;
+            return true;
         }
 
         void Execute(OperationArchitecture::Variable **variables)
@@ -71,7 +83,7 @@ namespace EmbeddedIOOperations
             else if (elapsed - interval >= interval) _lastDeadline = tick - elapsed % interval;
             else _lastDeadline += interval;
 
-            Configuration().template Operation<Interpreter>().Execute(variables);
+            _config.Operation().Execute(variables);
         }
     };
 }

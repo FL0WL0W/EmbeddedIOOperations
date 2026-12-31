@@ -9,7 +9,7 @@ namespace EmbeddedIOOperations
     {
         float Execute()
         {
-            return PwmService->ReadDuty(this->Configuration().Pin);
+            return PwmService->ReadDuty(this->_config.Pin);
         }
     };
 }

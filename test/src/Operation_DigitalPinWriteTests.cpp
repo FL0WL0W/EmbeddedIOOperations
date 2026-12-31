@@ -16,13 +16,13 @@ namespace UnitTests
         MockDigitalService _digitalService;
         inline static IDigitalService *digitalService;
         using Op = Operation_DigitalPinWrite<digitalService>;
-        const Op::Config configNormalOff{1, 0, 0};
+        const Operation_DigitalPinWriteConfig configNormalOff{1, 0, 0};
         Instance<Op> _operationNormalOff{&configNormalOff};
-        const Op::Config configNormalOn{2, 1, 0};
+        const Operation_DigitalPinWriteConfig configNormalOn{2, 1, 0};
         Instance<Op> _operationNormalOn{&configNormalOn};
-        const Op::Config configNormalOffHighZ{3, 2, 0};
+        const Operation_DigitalPinWriteConfig configNormalOffHighZ{3, 2, 0};
         Instance<Op> _operationNormalOffHighZ{&configNormalOffHighZ};
-        const Op::Config configNormalOnHighZ{4, 3, 0};
+        const Operation_DigitalPinWriteConfig configNormalOnHighZ{4, 3, 0};
         Instance<Op> _operationNormalOnHighZ{&configNormalOnHighZ};
 
         void SetUp() override
@@ -46,8 +46,9 @@ namespace UnitTests
     {
         constexpr auto binding = Bind<Op>(1);
         EXPECT_FALSE(binding.Persistent);
-        EXPECT_EQ((OperationSignature{0, 1}), binding.Validate({&configNormalOff, 4}));
-        EXPECT_EQ(OperationSignature::Invalid(), binding.Validate({&configNormalOff, 0}));
+        ASSERT_TRUE(binding.ValidateConfig({0, sizeof(Instruction) + 4}));
+        EXPECT_EQ((OperationSignature{0, 1}), binding.OperationSignature({0, sizeof(Instruction) + 4}));
+        EXPECT_FALSE(binding.ValidateConfig({0, sizeof(Instruction)}));
     }
 
     TEST_F(Operation_DigitalPinWriteTests, WhenWritingTrueForNormalOff_ThenPinWrittenTrue)

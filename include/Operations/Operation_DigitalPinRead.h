@@ -14,17 +14,17 @@ namespace EmbeddedIOOperations
 
     template<EmbeddedIOServices::IDigitalService *const &DigitalService>
     struct Operation_DigitalPinRead
-        : OperationArchitecture::ConfiguredOperation<Operation_DigitalPinReadConfig>
     {
+        const Operation_DigitalPinReadConfig &_config;
+
         void Initialize()
         {
-            DigitalService->InitPin(Configuration().Pin, EmbeddedIOServices::In);
+            DigitalService->InitPin(_config.Pin, EmbeddedIOServices::In);
         }
 
         bool Execute()
         {
-            const auto &pin = Configuration();
-            return DigitalService->Read(pin.Pin) != bool(pin.Flags);
+            return DigitalService->Read(_config.Pin) != bool(_config.Flags);
         }
     };
 }

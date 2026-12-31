@@ -14,25 +14,29 @@ namespace EmbeddedIOOperations
 
     template<EmbeddedIOServices::IPwmService *const &PwmService>
     class Operation_PwmPinWritePulseWidth
-        : public OperationArchitecture::ConfiguredOperation<Operation_PwmPinWritePulseWidthConfig>
     {
+    public:
+        const Operation_PwmPinWritePulseWidthConfig &_config;
+
+        explicit Operation_PwmPinWritePulseWidth(const Operation_PwmPinWritePulseWidthConfig &config) : _config(config) { }
+
+    private:
         bool _initialized = false;
 
     public:
         void Execute(float pulseWidth)
         {
-            const auto &config = Configuration();
-            if (!std::isfinite(config.Frequency) || config.Frequency <= 0.0f ||
-                !std::isfinite(1.0f / config.Frequency) ||
-                !std::isfinite(pulseWidth) || pulseWidth < 0.0f || pulseWidth > 1.0f / config.Frequency)
+            if (!std::isfinite(_config.Frequency) || _config.Frequency <= 0.0f ||
+                !std::isfinite(1.0f / _config.Frequency) ||
+                !std::isfinite(pulseWidth) || pulseWidth < 0.0f || pulseWidth > 1.0f / _config.Frequency)
                 return;
             if (!_initialized)
             {
-                PwmService->InitOutput(config.Pin, 1.0f / config.Frequency, pulseWidth);
+                PwmService->InitOutput(_config.Pin, 1.0f / _config.Frequency, pulseWidth);
                 _initialized = true;
             }
             else
-                PwmService->WritePulseWidth(config.Pin, pulseWidth);
+                PwmService->WritePulseWidth(_config.Pin, pulseWidth);
         }
     };
 }

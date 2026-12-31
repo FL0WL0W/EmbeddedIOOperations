@@ -12,7 +12,7 @@ namespace EmbeddedIOOperations
         {
             float frequency;
             float pulseWidth;
-            PwmService->ReadFrequencyAndPulseWidth(this->Configuration().Pin, frequency, pulseWidth);
+            PwmService->ReadFrequencyAndPulseWidth(this->_config.Pin, frequency, pulseWidth);
             return {frequency, pulseWidth};
         }
     };

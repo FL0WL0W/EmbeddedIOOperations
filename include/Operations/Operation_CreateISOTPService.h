@@ -16,15 +16,16 @@ namespace EmbeddedIOOperations
     template<EmbeddedIOServices::ICANService *const &CANService,
              EmbeddedIOServices::ITimerService *const &TimerService,
              ServiceRegistry *const &Registry>
-    struct Operation_CreateISOTPService : OperationArchitecture::ConfiguredOperation<Operation_CreateISOTPServiceConfig>
+    struct Operation_CreateISOTPService
     {
+        const Operation_CreateISOTPServiceConfig &_config;
+
         bool Initialize() const
         {
             using EmbeddedIOServices::ICommunicationService;
-            const auto &config = Configuration();
-            if (Registry->TryGet<ICommunicationService>(config.ServiceId)) return false;
-            auto *service = CANService->GetISOTPService(config.ListenId, config.TransmitId, TimerService);
-            return Registry->Register<ICommunicationService>(config.ServiceId, service);
+            if (Registry->TryGet<ICommunicationService>(_config.ServiceId)) return false;
+            auto *service = CANService->GetISOTPService(_config.ListenId, _config.TransmitId, TimerService);
+            return Registry->Register<ICommunicationService>(_config.ServiceId, service);
         }
     };
 }

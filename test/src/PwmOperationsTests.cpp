@@ -28,10 +28,11 @@ namespace
         struct
         {
             Instruction package;
-            Instruction capture;
-            typename Op::Config config;
+            Operation_PackageConfig<&interpreter> packageConfig;
             uint32_t ids[2];
-        } image{{0, 20}, {1, 8}, {7, 2}, {0, 0}};
+            Instruction capture;
+            Binding::Config<Op> config;
+        } image{{0, 24}, {2}, {0, 0}, {1, 8}, {7, 2}};
         Root root{{2, 0}};
         ASSERT_TRUE(interpreter.Load(&image, sizeof(image), {ids, 2}, entries.data(), entries.size(), &root, 1));
         const Operation<&interpreter> capture{root.Address};
@@ -41,17 +42,18 @@ namespace
     }
 
     template<class Write>
-    void CheckWritePayload(const typename Write::Config &config)
+    void CheckWritePayload(const Binding::Config<Write> &config)
     {
         struct Payload
         {
-            typename Write::Config config;
+            Binding::Config<Write> config;
             uint32_t nextId;
         };
         const Payload payload{config, 0x12345678};
         const auto entry = Bind<Write>(1);
-        EXPECT_EQ(entry.Validate({&payload.config, offsetof(Payload, nextId)}), Binding::Method<Write>::Signature);
-        EXPECT_EQ(entry.Validate({&payload.config, sizeof(payload)}), OperationSignature::Invalid());
+        ASSERT_TRUE(entry.ValidateConfig({0, sizeof(Instruction) + offsetof(Payload, nextId)}));
+        EXPECT_EQ(entry.OperationSignature({0, sizeof(Instruction) + offsetof(Payload, nextId)}), Binding::Method<Write>::Signature);
+        EXPECT_FALSE(entry.ValidateConfig({0, sizeof(Instruction) + sizeof(payload)}));
     }
 
     class PwmMock : public MockPwmService
@@ -74,7 +76,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWritePeriodAndPulseWidth<pwmService>;
-        const Write::Config config{7};
+        const Binding::Config<Write> config{7};
         Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -88,8 +90,8 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWritePeriodAndPulseWidth<pwmService>;
-        static_assert(sizeof(Write::Config) == 2);
-        const Write::Config config{7};
+        static_assert(sizeof(Binding::Config<Write>) == 2);
+        const Binding::Config<Write> config{7};
         CheckWritePayload<Write>(config);
         Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -101,7 +103,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWriteFrequencyAndPulseWidth<pwmService>;
-        const Write::Config config{7};
+        const Binding::Config<Write> config{7};
         Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -115,8 +117,8 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWriteFrequencyAndPulseWidth<pwmService>;
-        static_assert(sizeof(Write::Config) == 2);
-        const Write::Config config{7};
+        static_assert(sizeof(Binding::Config<Write>) == 2);
+        const Binding::Config<Write> config{7};
         CheckWritePayload<Write>(config);
         Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -128,7 +130,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWriteFrequencyAndDutyCycle<pwmService>;
-        const Write::Config config{7};
+        const Binding::Config<Write> config{7};
         Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -142,8 +144,8 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWriteFrequencyAndDutyCycle<pwmService>;
-        static_assert(sizeof(Write::Config) == 2);
-        const Write::Config config{7};
+        static_assert(sizeof(Binding::Config<Write>) == 2);
+        const Binding::Config<Write> config{7};
         CheckWritePayload<Write>(config);
         Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -155,7 +157,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWriteFrequency<pwmService>;
-        const Write::Config config{7, 0.25f};
+        const Binding::Config<Write> config{7, 0.25f};
         Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -169,8 +171,8 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWriteFrequency<pwmService>;
-        static_assert(sizeof(Write::Config) == 8);
-        const Write::Config config{7, 0.25f};
+        static_assert(sizeof(Binding::Config<Write>) == 8);
+        const Binding::Config<Write> config{7, 0.25f};
         CheckWritePayload<Write>(config);
         Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -182,7 +184,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWritePulseWidth<pwmService>;
-        const Write::Config config{7, 1000.0f};
+        const Binding::Config<Write> config{7, 1000.0f};
         Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -196,8 +198,8 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWritePulseWidth<pwmService>;
-        static_assert(sizeof(Write::Config) == 8);
-        const Write::Config config{7, 1000.0f};
+        static_assert(sizeof(Binding::Config<Write>) == 8);
+        const Binding::Config<Write> config{7, 1000.0f};
         CheckWritePayload<Write>(config);
         Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -209,7 +211,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWriteDutyCycle<pwmService>;
-        const Write::Config config{7, 1000.0f};
+        const Binding::Config<Write> config{7, 1000.0f};
         Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -223,8 +225,8 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWriteDutyCycle<pwmService>;
-        static_assert(sizeof(Write::Config) == 8);
-        const Write::Config config{7, 1000.0f};
+        static_assert(sizeof(Binding::Config<Write>) == 8);
+        const Binding::Config<Write> config{7, 1000.0f};
         CheckWritePayload<Write>(config);
         Instance<Write> operation(&config);
         EXPECT_CALL(pwm, InitOutput(7, FloatEq(0.001f), 0.00025f));
@@ -250,7 +252,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Capture = Operation_PwmPinReadFrequencyAndPulseWidth<pwmService>;
-        const Capture::Config config{7, 2};
+        const Binding::Config<Capture> config{7, 2};
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
         Instance<Capture> operation(&config);
         operation.Initialize();
@@ -280,7 +282,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Capture = Operation_PwmPinReadFrequencyAndDutyCycle<pwmService>;
-        const Capture::Config config{7, 2};
+        const Binding::Config<Capture> config{7, 2};
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
         Instance<Capture> operation(&config);
         operation.Initialize();
@@ -296,7 +298,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWritePeriodAndPulseWidth<pwmService>;
-        const Write::Config config{7};
+        const Binding::Config<Write> config{7};
         Instance<Write> operation(&config);
         operation.Execute(0.0f, 0.0f);
         operation.Execute(0.001f, std::numeric_limits<float>::quiet_NaN());
@@ -310,7 +312,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWritePeriod<pwmService>;
-        const Write::Config config{7, 0.25f};
+        const Binding::Config<Write> config{7, 0.25f};
         Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, 0.001f, 0.00025f));
@@ -324,7 +326,7 @@ namespace
         StrictMock<PwmMock> pwm;
         pwmService = &pwm;
         using Write = Operation_PwmPinWritePeriodAndDutyCycle<pwmService>;
-        const Write::Config config{7};
+        const Binding::Config<Write> config{7};
         Instance<Write> operation(&config);
         InSequence sequence;
         EXPECT_CALL(pwm, InitOutput(7, 0.001f, 0.00025f));
@@ -367,7 +369,7 @@ namespace
         EXPECT_CALL(pwm, InitInput(7, 2.0f));
         pwmService = &pwm;
         using Capture = Operation_PwmPinReadPeriod<pwmService>;
-        const Capture::Config config{7, 2};
+        const Binding::Config<Capture> config{7, 2};
         Instance<Capture> operation(&config);
         operation.Initialize();
         const float period = std::numeric_limits<float>::denorm_min();
