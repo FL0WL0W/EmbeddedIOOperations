@@ -145,7 +145,7 @@ namespace
         constexpr auto entries = IO::Operations<Services>();
         constexpr auto otherEntries = IO::Operations<Other>();
         constexpr auto none = IO::Operations<EmbeddedIOOperationServices<&a>>();
-        static_assert(none.size() == 4);
+        static_assert(none.size() == 5 && none.back().Id == 20036);
         static constexpr uint32_t ids[] = {20009, 20014};
         static constexpr uint32_t digitalId = 20002;
         const Instruction tick{0, 4};
@@ -181,5 +181,21 @@ namespace
         EXPECT_FALSE(b.Load(&input, sizeof(input), {&digitalId, 1}, otherEntries.data(), otherEntries.size(), &root, 1));
         a.Clear();
         b.Clear();
+    }
+
+    TEST(OperationRegistryTests, TickDifferenceUsesUnsignedElapsedTicksWithoutATimer)
+    {
+        constexpr Instruction instruction{0, 4};
+        constexpr uint32_t id = 20036;
+        Root root{{1, 2}};
+        ASSERT_TRUE(a.Load(&instruction, sizeof(instruction), {&id, 1}, noServices.data(), noServices.size(), &root, 1));
+        const Operation<&a> elapsed{root.Address};
+        EXPECT_EQ(123u, elapsed.Execute<tick_t>(1123u, 1000u));
+        EXPECT_EQ(0u, elapsed.Execute<tick_t>(5u, 5u));
+        EXPECT_EQ(1u, elapsed.Execute<tick_t>(0u, UINT32_MAX));
+        EXPECT_EQ(32u, elapsed.Execute<tick_t>(16u, 0xfffffff0u));
+        EXPECT_EQ(UINT32_MAX, elapsed.Execute<tick_t>(0u, 1u));
+        EXPECT_EQ(0u, a.InstanceCount());
+        a.Clear();
     }
 }
