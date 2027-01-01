@@ -167,11 +167,19 @@ namespace
             Instruction interval;
             Operation_IntervalConfig<&a> config;
             Instruction child;
-        } nested{{1, 12}, {0}, tick};
+        } nested{{1, 16}, {0}, tick};
+        root.Signature = {1, 1, 1};
         ASSERT_TRUE(a.Load(&nested, sizeof(nested), {ids, 2}, entries.data(), entries.size(), &root, 1));
         ASSERT_TRUE(b.Load(&nested, sizeof(nested), {ids, 2}, otherEntries.data(), otherEntries.size(), &root, 1));
-        EXPECT_EQ(timer.now, Operation<&a>{root.Address}.Execute<tick_t>());
-        EXPECT_EQ(otherTimer.now, Operation<&b>{root.Address}.Execute<tick_t>());
+        Variable now = tick_t{123};
+        Variable result;
+        Variable *args[] = {&now, &result};
+        Operation<&a>{root.Address}.Execute(args);
+        EXPECT_EQ(timer.now, static_cast<tick_t>(result));
+        Operation<&b>{root.Address}.Execute(args);
+        EXPECT_EQ(otherTimer.now, static_cast<tick_t>(result));
+        EXPECT_EQ(123u, static_cast<tick_t>(now));
+        root.Signature = {1, 0};
 
         struct Input
         {

@@ -11,8 +11,9 @@ namespace
     {
         tick_t now = 0;
         unsigned reads = 0;
+        unsigned frequencyReads = 0;
         tick_t GetTick() override { ++reads; return now; }
-        tick_t GetTicksPerSecond() override { return 1000; }
+        tick_t GetTicksPerSecond() override { ++frequencyReads; return 1000; }
         void ScheduleCallBack(tick_t) override { ADD_FAILURE(); }
     };
     Clock timer;
@@ -30,12 +31,12 @@ namespace
     protected:
         struct Image
         {
-            Instruction parent{0, 12};
+            Instruction parent{0, 16};
             Operation_IntervalConfig<&interpreter> config;
             Instruction nested{1, 4};
         };
         Image images[2];
-        Root roots[2]{{{0, 1}}, {{0, 1}}};
+        Root roots[2]{{{0, 2}}, {{0, 2}}};
 
         void Load(tick_t now, float first = 0.010f, float second = 0.020f)
         {
@@ -51,11 +52,11 @@ namespace
 
         bool Ran(unsigned index, tick_t tick)
         {
-            timer.now = tick;
-            timer.reads = 0;
+            timer.reads = timer.frequencyReads = 0;
             Sink::last = 0;
-            Operation<&interpreter>{roots[index].Address}.Execute(uint8_t{42});
-            EXPECT_EQ(1u, timer.reads);
+            Operation<&interpreter>{roots[index].Address}.Execute(tick, uint8_t{42});
+            EXPECT_EQ(0u, timer.reads);
+            EXPECT_EQ(0u, timer.frequencyReads);
             return Sink::last == 42;
         }
 
@@ -87,6 +88,19 @@ namespace
         EXPECT_TRUE(Ran(0, 100075));
     }
 
+    TEST_F(Operation_IntervalTests, ImmediateFirstRunKeepsPhaseAndDoesNotRepeatAtTheSameTick)
+    {
+        images[0].config.RunImmediately = images[1].config.RunImmediately = 1;
+        ASSERT_NO_FATAL_FAILURE(Load(15));
+        EXPECT_TRUE(Ran(0, 15));
+        EXPECT_FALSE(Ran(0, 15));
+        EXPECT_TRUE(Ran(1, 15));
+        EXPECT_FALSE(Ran(1, 15));
+        EXPECT_TRUE(Ran(0, 25));
+        EXPECT_FALSE(Ran(1, 29));
+        EXPECT_TRUE(Ran(1, 30));
+    }
+
     TEST_F(Operation_IntervalTests, MaintainsSpacingAcrossTimerWrap)
     {
         ASSERT_NO_FATAL_FAILURE(Load(UINT32_MAX - 6));
@@ -109,6 +123,9 @@ namespace
         EXPECT_TRUE(Ran(1, 7));
         images[1].config.Period = 0.002f;
         EXPECT_FALSE(Ran(1, 8));
-        EXPECT_TRUE(Ran(1, 9));
+        EXPECT_FALSE(Ran(1, 9));
+        EXPECT_TRUE(Ran(1, 12));
+        ASSERT_NO_FATAL_FAILURE(Load(12, 0, 0.002f));
+        EXPECT_TRUE(Ran(1, 13));
     }
 }

@@ -10,6 +10,7 @@ namespace EmbeddedIOOperations
     struct Operation_IntervalConfig
     {
         float Period;
+        uint32_t RunImmediately = 0;
 
         OperationArchitecture::Operation<Owner> Operation() const
         {
@@ -18,7 +19,7 @@ namespace EmbeddedIOOperations
 
         bool Validate(size_t size) const
         {
-            if (!std::isfinite(Period) || Period < 0) return false;
+            if (!std::isfinite(Period) || Period < 0 || RunImmediately > 1) return false;
             const auto child = Operation();
             return child.Validate() && sizeof(*this) + child.Address->Size() == size;
         }
@@ -33,22 +34,22 @@ namespace EmbeddedIOOperations
 
     protected:
         PeriodicDeadline _deadline;
-
-        EmbeddedIOServices::tick_t IntervalTicks() const
-        {
-            return static_cast<EmbeddedIOServices::tick_t>(
-                _config.Period * TimerService->GetTicksPerSecond());
-        }
+        EmbeddedIOServices::tick_t _interval = 0;
 
     public:
         bool Validate() const
         {
-            return _config.Period * TimerService->GetTicksPerSecond() < 4294967296.0f;
+            const auto frequency = TimerService->GetTicksPerSecond();
+            // Immediate startup can leave almost two periods elapsed.
+            return frequency && _config.Period * frequency <
+                (_config.RunImmediately ? 2147483648.0f : 4294967296.0f);
         }
 
         OperationArchitecture::OperationSignature OperationSignature() const
         {
-            return _config.Operation().OperationSignature();
+            const auto child = _config.Operation().OperationSignature();
+            if (!child.Valid()) return child;
+            return {child.NumberOfReturnVariables, child.NumberOfParameters + 1u, child.FirstReturn + 1u};
         }
 
         explicit Operation_Interval(const Operation_IntervalConfig<Owner> &config) :
@@ -58,16 +59,16 @@ namespace EmbeddedIOOperations
         bool Initialize()
         {
             if (!_config.Operation().Initialize()) return false;
-            const auto interval = IntervalTicks();
-            if (interval) _deadline.Initialize(TimerService->GetTick(), interval);
+            _interval = static_cast<EmbeddedIOServices::tick_t>(_config.Period * TimerService->GetTicksPerSecond());
+            if (_interval) _deadline.Initialize(TimerService->GetTick(), _interval, _config.RunImmediately);
             return true;
         }
 
         void Execute(OperationArchitecture::Variable **variables)
         {
-            const auto interval = IntervalTicks();
-            if (_deadline.Due(TimerService->GetTick(), interval))
-                _config.Operation().Execute(variables);
+            const EmbeddedIOServices::tick_t now = *variables[0];
+            if (_deadline.Due(now, _interval))
+                _config.Operation().Execute(variables + 1);
         }
     };
 }

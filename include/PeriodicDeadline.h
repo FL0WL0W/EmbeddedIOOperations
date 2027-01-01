@@ -10,7 +10,7 @@ namespace EmbeddedIOOperations
         Tick _last = 0;
 
     public:
-        void Initialize(Tick now, Tick period)
+        void Initialize(Tick now, Tick period, bool runImmediately = false)
         {
             if (!period) return;
 
@@ -19,6 +19,9 @@ namespace EmbeddedIOOperations
             const Tick phase = period / 2;
             _last = now - position + phase;
             if (position <= phase) _last -= period;
+            // Leave the most recent deadline pending so the first call can
+            // seed outputs without moving the next phase-aligned deadline.
+            if (runImmediately && position != phase) _last -= period;
         }
 
         bool Due(Tick now, Tick period)
