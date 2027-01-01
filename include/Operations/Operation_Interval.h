@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Operations/Binding.h"
+#include "PeriodicDeadline.h"
 #include <cmath>
-#include "ITimerService.h"
 
 namespace EmbeddedIOOperations
 {
@@ -32,7 +32,7 @@ namespace EmbeddedIOOperations
         const Operation_IntervalConfig<Owner> &_config;
 
     protected:
-        EmbeddedIOServices::tick_t _lastDeadline = 0;
+        PeriodicDeadline _deadline;
 
         EmbeddedIOServices::tick_t IntervalTicks() const
         {
@@ -59,31 +59,15 @@ namespace EmbeddedIOOperations
         {
             if (!_config.Operation().Initialize()) return false;
             const auto interval = IntervalTicks();
-            if (!interval) return true;
-
-            // Anchor deadlines to tick zero, even when the tune loads mid-period.
-            // A deadline exactly at load time is due on the first execution.
-            const auto tick = TimerService->GetTick();
-            const auto position = tick % interval;
-            const auto phase = interval / 2;
-            _lastDeadline = tick - position + phase;
-            if (position <= phase) _lastDeadline -= interval;
+            if (interval) _deadline.Initialize(TimerService->GetTick(), interval);
             return true;
         }
 
         void Execute(OperationArchitecture::Variable **variables)
         {
             const auto interval = IntervalTicks();
-            const auto tick = TimerService->GetTick();
-            const auto elapsed = tick - _lastDeadline;
-            if (elapsed < interval) return;
-
-            // Skip missed deadlines without shifting the phase or replaying work.
-            if (!interval) _lastDeadline = tick;
-            else if (elapsed - interval >= interval) _lastDeadline = tick - elapsed % interval;
-            else _lastDeadline += interval;
-
-            _config.Operation().Execute(variables);
+            if (_deadline.Due(TimerService->GetTick(), interval))
+                _config.Operation().Execute(variables);
         }
     };
 }

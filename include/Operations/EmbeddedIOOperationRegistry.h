@@ -78,7 +78,7 @@ namespace EmbeddedIOOperations::IO
             Bind<Operation_PwmPinReadPeriodAndPulseWidth, Services::PwmService>(20031),
             Bind<Operation_HBridgeWrite, Services::DigitalService, Services::PwmService>(20032),
             Bind<Operation_CreateISOTPService, Services::CANService, Services::TimerService, Services::Registry>(20033),
-            Bind<Operation_DeltaTime, Services::TimerService>(20034)
+            Bind<Operation_DeltaTime, Services::TimerService>(20035)
         );
     }
 }

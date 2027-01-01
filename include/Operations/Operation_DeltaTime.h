@@ -1,18 +1,17 @@
 #pragma once
 
-#include "ITimerService.h"
+#include "PeriodicDeadline.h"
 #include <cmath>
-#include <tuple>
 
 namespace EmbeddedIOOperations
 {
     struct Operation_DeltaTimeConfig
     {
-        float MinimumPeriod;
+        float Period;
 
         bool Validate() const
         {
-            return std::isfinite(MinimumPeriod) && MinimumPeriod >= 0;
+            return std::isfinite(Period) && Period >= 0;
         }
     };
 
@@ -22,31 +21,34 @@ namespace EmbeddedIOOperations
         using Tick = EmbeddedIOServices::tick_t;
 
         const Operation_DeltaTimeConfig &_config;
+        PeriodicDeadline _deadline{};
         Tick _previous = 0;
         bool _initialized = false;
 
         bool Validate() const
         {
             const auto frequency = TimerService->GetTicksPerSecond();
-            return frequency && _config.MinimumPeriod * frequency < 4294967296.0f;
+            return frequency && _config.Period * frequency < 4294967296.0f;
         }
 
-        std::tuple<Tick, float> Execute()
+        float Execute(Tick now)
         {
-            const Tick now = TimerService->GetTick();
+            const Tick frequency = TimerService->GetTicksPerSecond();
+            const Tick period = static_cast<Tick>(_config.Period * frequency);
             if (!_initialized)
             {
+                _deadline.Initialize(now, period);
                 _previous = now;
                 _initialized = true;
-                return {now, 0.0f};
             }
 
-            // Subtract in unsigned ticks before converting the difference to seconds.
+            // Consume even a deadline coincident with the first sample, which returns zero.
+            if (!_deadline.Due(now, period)) return 0.0f;
             const Tick elapsed = now - _previous;
-            const float dt = static_cast<float>(elapsed) / TimerService->GetTicksPerSecond();
-            if (dt < _config.MinimumPeriod) return {now, 0.0f};
+            // Skip short follow-ups after a late sample, retaining the actual elapsed time.
+            if (!elapsed || elapsed < period / 2) return 0.0f;
             _previous = now;
-            return {now, dt};
+            return static_cast<float>(elapsed) / frequency;
         }
     };
 }
