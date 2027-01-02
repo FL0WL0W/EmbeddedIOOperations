@@ -33,6 +33,7 @@
 #include "Operations/Operation_PwmPinWritePeriodAndDutyCycle.h"
 #include "Operations/Operation_PwmPinWritePeriodAndPulseWidth.h"
 #include "Operations/Operation_PwmPinWritePulseWidth.h"
+#include "Operations/Operation_SENTRead.h"
 #include "Operations/Operation_Record.h"
 #include "Operations/Operation_SecondsToTicks.h"
 #include "Operations/Operation_TickDifference.h"
@@ -80,7 +81,8 @@ namespace EmbeddedIOOperations::IO
             Bind<Operation_HBridgeWrite, Services::DigitalService, Services::PwmService>(20032),
             Bind<Operation_CreateISOTPService, Services::CANService, Services::TimerService, Services::Registry>(20033),
             Bind<Operation_DeltaTime, Services::TimerService>(20035),
-            Bind<Operation_TickDifference>(20036)
+            Bind<Operation_TickDifference>(20036),
+            Bind<Operation_SENTRead, Services::SENTService>(20037)
         );
     }
 }

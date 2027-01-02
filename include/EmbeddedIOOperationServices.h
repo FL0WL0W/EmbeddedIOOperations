@@ -6,6 +6,7 @@
 #include "ICANService.h"
 #include "IDigitalService.h"
 #include "IPwmService.h"
+#include "ISENTService.h"
 #include "ITimerService.h"
 
 namespace EmbeddedIOOperations
@@ -25,7 +26,8 @@ namespace EmbeddedIOOperations
         EmbeddedIOServices::IAnalogService *const &analogService = NoService<EmbeddedIOServices::IAnalogService>,
         EmbeddedIOServices::ICANService *const &canService = NoService<EmbeddedIOServices::ICANService>,
         EmbeddedIOServices::IPwmService *const &pwmService = NoService<EmbeddedIOServices::IPwmService>,
-        ServiceRegistry *registry = &DefaultServiceRegistry<interpreter>>
+        ServiceRegistry *registry = &DefaultServiceRegistry<interpreter>,
+        EmbeddedIOServices::ISENTService *const &sentService = NoService<EmbeddedIOServices::ISENTService>>
     struct EmbeddedIOOperationServices
     {
         static constexpr ServiceRegistry *Registry = registry;
@@ -35,5 +37,6 @@ namespace EmbeddedIOOperations
         static constexpr EmbeddedIOServices::IAnalogService *const &AnalogService = analogService;
         static constexpr EmbeddedIOServices::ICANService *const &CANService = canService;
         static constexpr EmbeddedIOServices::IPwmService *const &PwmService = pwmService;
+        static constexpr EmbeddedIOServices::ISENTService *const &SENTService = sentService;
     };
 }
